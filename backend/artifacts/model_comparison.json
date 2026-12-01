@@ -1,0 +1,233 @@
+{
+  "summary_comparison": [
+    {
+      "key": "accuracy",
+      "metric": "Accuracy",
+      "baseline": 0.9915898374269829,
+      "optimized": 0.9919417270743894,
+      "delta": 0.0003518896474065114
+    },
+    {
+      "key": "precision_macro",
+      "metric": "Macro Precision",
+      "baseline": 0.9192411157474711,
+      "optimized": 0.9159149254162138,
+      "delta": -0.0033261903312573615
+    },
+    {
+      "key": "precision_weighted",
+      "metric": "Weighted Precision",
+      "baseline": 0.9922872555636737,
+      "optimized": 0.9920214960419111,
+      "delta": -0.00026575952176255413
+    },
+    {
+      "key": "recall_macro",
+      "metric": "Macro Recall",
+      "baseline": 0.9481469815478374,
+      "optimized": 0.9422533035855711,
+      "delta": -0.005893677962266253
+    },
+    {
+      "key": "recall_weighted",
+      "metric": "Weighted Recall",
+      "baseline": 0.9915898374269829,
+      "optimized": 0.9919417270743894,
+      "delta": 0.0003518896474065114
+    },
+    {
+      "key": "macro_f1",
+      "metric": "Macro F1-Score",
+      "baseline": 0.9313414388667717,
+      "optimized": 0.9279872349712673,
+      "delta": -0.0033542038955043374
+    },
+    {
+      "key": "weighted_f1",
+      "metric": "Weighted F1-Score",
+      "baseline": 0.9917930978470296,
+      "optimized": 0.9919609099363157,
+      "delta": 0.00016781208928606794
+    },
+    {
+      "key": "log_loss",
+      "metric": "Multiclass Log Loss",
+      "baseline": 0.02509367166870048,
+      "optimized": 0.028308151630541605,
+      "delta": 0.003214479961841127
+    },
+    {
+      "key": "train_time_seconds",
+      "metric": "Training Time (s)",
+      "baseline": 17.149093636000003,
+      "optimized": 29.584247282999968,
+      "delta": 12.435153646999964
+    },
+    {
+      "key": "prediction_time_seconds",
+      "metric": "Prediction Time (s)",
+      "baseline": 0.41703822799999557,
+      "optimized": 0.5994364210000072,
+      "delta": 0.1823981930000116
+    }
+  ],
+  "per_class_comparison": [
+    {
+      "class_name": "BENIGN",
+      "support": 9583,
+      "baseline_f1": 0.9963385291348468,
+      "optimized_f1": 0.9965484781926577,
+      "f1_delta": 0.00020994905781090978,
+      "baseline_recall": 0.9938432641135344,
+      "optimized_recall": 0.9942606699363457
+    },
+    {
+      "class_name": "Bot",
+      "support": 389,
+      "baseline_f1": 0.9568434032059187,
+      "optimized_f1": 0.9627791563275434,
+      "f1_delta": 0.005935753121624754,
+      "baseline_recall": 0.9974293059125964,
+      "optimized_recall": 0.9974293059125964
+    },
+    {
+      "class_name": "DDoS",
+      "support": 4000,
+      "baseline_f1": 0.9996248593222459,
+      "optimized_f1": 0.9996248593222459,
+      "f1_delta": 0.0,
+      "baseline_recall": 0.99925,
+      "optimized_recall": 0.99925
+    },
+    {
+      "class_name": "DoS GoldenEye",
+      "support": 2057,
+      "baseline_f1": 0.9985422740524781,
+      "optimized_f1": 0.9985422740524781,
+      "f1_delta": 0.0,
+      "baseline_recall": 0.9990277102576568,
+      "optimized_recall": 0.9990277102576568
+    },
+    {
+      "class_name": "DoS Hulk",
+      "support": 4000,
+      "baseline_f1": 0.9993750781152356,
+      "optimized_f1": 0.9996250468691413,
+      "f1_delta": 0.00024996875390570494,
+      "baseline_recall": 0.9995,
+      "optimized_recall": 0.99975
+    },
+    {
+      "class_name": "DoS Slowhttptest",
+      "support": 1046,
+      "baseline_f1": 0.9904489016236867,
+      "optimized_f1": 0.9933014354066986,
+      "f1_delta": 0.002852533783011868,
+      "baseline_recall": 0.9913957934990439,
+      "optimized_recall": 0.9923518164435946
+    },
+    {
+      "class_name": "DoS slowloris",
+      "support": 1075,
+      "baseline_f1": 0.9939506747324337,
+      "optimized_f1": 0.9944237918215614,
+      "f1_delta": 0.0004731170891276726,
+      "baseline_recall": 0.9934883720930232,
+      "optimized_recall": 0.9953488372093023
+    },
+    {
+      "class_name": "FTP-Patator",
+      "support": 1187,
+      "baseline_f1": 0.9991582491582491,
+      "optimized_f1": 0.9991582491582491,
+      "f1_delta": 0.0,
+      "baseline_recall": 1.0,
+      "optimized_recall": 1.0
+    },
+    {
+      "class_name": "Heartbleed",
+      "support": 2,
+      "baseline_f1": 1.0,
+      "optimized_f1": 1.0,
+      "f1_delta": 0.0,
+      "baseline_recall": 1.0,
+      "optimized_recall": 1.0
+    },
+    {
+      "class_name": "Infiltration",
+      "support": 7,
+      "baseline_f1": 0.9333333333333333,
+      "optimized_f1": 0.9333333333333333,
+      "f1_delta": 0.0,
+      "baseline_recall": 1.0,
+      "optimized_recall": 1.0
+    },
+    {
+      "class_name": "PortScan",
+      "support": 4000,
+      "baseline_f1": 0.9982521847690387,
+      "optimized_f1": 0.9982521847690387,
+      "f1_delta": 0.0,
+      "baseline_recall": 0.9995,
+      "optimized_recall": 0.9995
+    },
+    {
+      "class_name": "SSH-Patator",
+      "support": 644,
+      "baseline_f1": 0.9992242048099301,
+      "optimized_f1": 0.9984496124031008,
+      "f1_delta": -0.0007745924068293109,
+      "baseline_recall": 1.0,
+      "optimized_recall": 1.0
+    },
+    {
+      "class_name": "Web Attack - Brute Force",
+      "support": 294,
+      "baseline_f1": 0.7161410018552876,
+      "optimized_f1": 0.7414965986394558,
+      "f1_delta": 0.02535559678416821,
+      "baseline_recall": 0.6564625850340136,
+      "optimized_recall": 0.7414965986394558
+    },
+    {
+      "class_name": "Web Attack - Sql Injection",
+      "support": 4,
+      "baseline_f1": 0.8888888888888888,
+      "optimized_f1": 0.8888888888888888,
+      "f1_delta": 0.0,
+      "baseline_recall": 1.0,
+      "optimized_recall": 1.0
+    },
+    {
+      "class_name": "Web Attack - XSS",
+      "support": 130,
+      "baseline_f1": 0.5,
+      "optimized_f1": 0.4153846153846154,
+      "f1_delta": -0.08461538461538459,
+      "baseline_recall": 0.5923076923076923,
+      "optimized_recall": 0.4153846153846154
+    }
+  ],
+  "baseline_params": {
+    "learning_rate": 0.1,
+    "max_depth": 6,
+    "n_estimators": 100,
+    "subsample": 0.8,
+    "colsample_bytree": 0.8,
+    "min_child_weight": 1,
+    "gamma": 0.0,
+    "reg_alpha": 0.0,
+    "reg_lambda": 1.0
+  },
+  "optimized_params": {
+    "learning_rate": 0.2,
+    "max_depth": 7,
+    "n_estimators": 180,
+    "subsample": 0.8,
+    "colsample_bytree": 0.8,
+    "min_child_weight": 5,
+    "gamma": 0.0,
+    "reg_alpha": 0.1,
+    "reg_lambda": 2.0
+  }
+}

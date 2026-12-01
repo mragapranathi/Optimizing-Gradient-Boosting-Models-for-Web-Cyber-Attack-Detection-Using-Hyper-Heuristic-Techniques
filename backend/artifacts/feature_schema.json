@@ -1,0 +1,614 @@
+[
+  {
+    "name": "Destination Port",
+    "min": 0.0,
+    "max": 65530.0,
+    "mean": 4566.30322265625,
+    "median": 80.0,
+    "std": 13393.1845703125,
+    "importance": 0.03711472451686859
+  },
+  {
+    "name": "Flow Duration",
+    "min": -1.0,
+    "max": 119999880.0,
+    "mean": 22024710.0,
+    "median": 997021.0,
+    "std": 36969568.0,
+    "importance": 0.000918793841265142
+  },
+  {
+    "name": "Total Fwd Packets",
+    "min": 1.0,
+    "max": 174013.0,
+    "mean": 9.027389526367188,
+    "median": 3.0,
+    "std": 603.7697143554688,
+    "importance": 0.008163919672369957
+  },
+  {
+    "name": "Total Backward Packets",
+    "min": 0.0,
+    "max": 232402.0,
+    "mean": 9.698854446411133,
+    "median": 2.0,
+    "std": 812.795654296875,
+    "importance": 0.008569876663386822
+  },
+  {
+    "name": "Total Length of Fwd Packets",
+    "min": 0.0,
+    "max": 2866110.0,
+    "mean": 701.1608276367188,
+    "median": 56.0,
+    "std": 17275.48046875,
+    "importance": 0.00867875013500452
+  },
+  {
+    "name": "Total Length of Bwd Packets",
+    "min": 0.0,
+    "max": 512000000.0,
+    "mean": 13794.7998046875,
+    "median": 142.0,
+    "std": 1771246.625,
+    "importance": 0.045389022678136826
+  },
+  {
+    "name": "Fwd Packet Length Max",
+    "min": 0.0,
+    "max": 23360.0,
+    "mean": 222.66746520996094,
+    "median": 30.0,
+    "std": 734.352294921875,
+    "importance": 0.022794008255004883
+  },
+  {
+    "name": "Fwd Packet Length Min",
+    "min": 0.0,
+    "max": 1983.0,
+    "mean": 11.011143684387207,
+    "median": 0.0,
+    "std": 68.98065948486328,
+    "importance": 0.014827946200966835
+  },
+  {
+    "name": "Fwd Packet Length Mean",
+    "min": 0.0,
+    "max": 5939.28564453125,
+    "mean": 61.01660919189453,
+    "median": 14.333333015441895,
+    "std": 200.9778594970703,
+    "importance": 0.0278286375105381
+  },
+  {
+    "name": "Fwd Packet Length Std",
+    "min": 0.0,
+    "max": 5795.50048828125,
+    "mean": 82.86363983154297,
+    "median": 5.656854152679443,
+    "std": 287.0531005859375,
+    "importance": 0.009011867456138134
+  },
+  {
+    "name": "Bwd Packet Length Max",
+    "min": 0.0,
+    "max": 17376.0,
+    "mean": 1994.4891357421875,
+    "median": 74.0,
+    "std": 3054.08203125,
+    "importance": 0.1054103821516037
+  },
+  {
+    "name": "Bwd Packet Length Min",
+    "min": 0.0,
+    "max": 2146.0,
+    "mean": 16.447948455810547,
+    "median": 0.0,
+    "std": 46.51716232299805,
+    "importance": 0.045033007860183716
+  },
+  {
+    "name": "Bwd Packet Length Mean",
+    "min": 0.0,
+    "max": 4370.6865234375,
+    "mean": 643.0654907226562,
+    "median": 60.0,
+    "std": 933.0509643554688,
+    "importance": 0.03339216113090515
+  },
+  {
+    "name": "Bwd Packet Length Std",
+    "min": 0.0,
+    "max": 6715.73828125,
+    "mean": 849.0653076171875,
+    "median": 0.0,
+    "std": 1371.8414306640625,
+    "importance": 0.006109882146120071
+  },
+  {
+    "name": "Flow Bytes/s",
+    "min": -12000000.0,
+    "max": 2070000000.0,
+    "mean": 846095.75,
+    "median": 1150.7239990234375,
+    "std": 21782822.0,
+    "importance": 0.012554004788398743
+  },
+  {
+    "name": "Flow Packets/s",
+    "min": -2000000.0,
+    "max": 3000000.0,
+    "mean": 28746.40625,
+    "median": 8.812171936035156,
+    "std": 145305.4375,
+    "importance": 0.0023419365752488375
+  },
+  {
+    "name": "Flow IAT Mean",
+    "min": -1.0,
+    "max": 120000000.0,
+    "mean": 3125249.0,
+    "median": 139244.828125,
+    "std": 9069634.0,
+    "importance": 0.0044915820471942425
+  },
+  {
+    "name": "Flow IAT Std",
+    "min": 0.0,
+    "max": 84700000.0,
+    "mean": 5338627.5,
+    "median": 137365.0625,
+    "std": 11076730.0,
+    "importance": 0.0014295837609097362
+  },
+  {
+    "name": "Flow IAT Max",
+    "min": -1.0,
+    "max": 120000000.0,
+    "mean": 16675388.0,
+    "median": 823608.0,
+    "std": 31370308.0,
+    "importance": 0.0018673402955755591
+  },
+  {
+    "name": "Flow IAT Min",
+    "min": -12.0,
+    "max": 120000000.0,
+    "mean": 896720.375,
+    "median": 17.0,
+    "std": 7547769.0,
+    "importance": 0.0007943992968648672
+  },
+  {
+    "name": "Fwd IAT Total",
+    "min": 0.0,
+    "max": 120000000.0,
+    "mean": 21385024.0,
+    "median": 78304.0,
+    "std": 37111364.0,
+    "importance": 0.0016254934016615152
+  },
+  {
+    "name": "Fwd IAT Mean",
+    "min": 0.0,
+    "max": 120000000.0,
+    "mean": 5302934.5,
+    "median": 20235.5,
+    "std": 14934529.0,
+    "importance": 0.003200085600838065
+  },
+  {
+    "name": "Fwd IAT Std",
+    "min": 0.0,
+    "max": 82133224.0,
+    "mean": 5736463.5,
+    "median": 8146.87158203125,
+    "std": 12371861.0,
+    "importance": 0.0025938369799405336
+  },
+  {
+    "name": "Fwd IAT Max",
+    "min": 0.0,
+    "max": 120000000.0,
+    "mean": 16499325.0,
+    "median": 49663.0,
+    "std": 31493662.0,
+    "importance": 0.0005133018712513149
+  },
+  {
+    "name": "Fwd IAT Min",
+    "min": -1.0,
+    "max": 120000000.0,
+    "mean": 2549665.0,
+    "median": 4.0,
+    "std": 14244260.0,
+    "importance": 0.0009620043565519154
+  },
+  {
+    "name": "Bwd IAT Total",
+    "min": 0.0,
+    "max": 120000000.0,
+    "mean": 11479562.0,
+    "median": 50.0,
+    "std": 29412120.0,
+    "importance": 0.0009401377756148577
+  },
+  {
+    "name": "Bwd IAT Mean",
+    "min": 0.0,
+    "max": 120000000.0,
+    "mean": 3371672.75,
+    "median": 49.0,
+    "std": 13208827.0,
+    "importance": 0.005984931718558073
+  },
+  {
+    "name": "Bwd IAT Std",
+    "min": 0.0,
+    "max": 82123696.0,
+    "mean": 2737850.0,
+    "median": 0.0,
+    "std": 9758483.0,
+    "importance": 0.026818692684173584
+  },
+  {
+    "name": "Bwd IAT Max",
+    "min": 0.0,
+    "max": 120000000.0,
+    "mean": 7492622.0,
+    "median": 50.0,
+    "std": 22625902.0,
+    "importance": 0.000691605790052563
+  },
+  {
+    "name": "Bwd IAT Min",
+    "min": 0.0,
+    "max": 120000000.0,
+    "mean": 1762163.25,
+    "median": 3.0,
+    "std": 11376732.0,
+    "importance": 0.01684771478176117
+  },
+  {
+    "name": "Fwd PSH Flags",
+    "min": 0.0,
+    "max": 1.0,
+    "mean": 0.05110790580511093,
+    "median": 0.0,
+    "std": 0.22021780908107758,
+    "importance": 0.005184897221624851
+  },
+  {
+    "name": "Fwd Header Length",
+    "min": 0.0,
+    "max": 3659748.0,
+    "mean": 239.2386016845703,
+    "median": 80.0,
+    "std": 12873.7001953125,
+    "importance": 0.04986734315752983
+  },
+  {
+    "name": "Bwd Header Length",
+    "min": 0.0,
+    "max": 4648052.0,
+    "mean": 248.69325256347656,
+    "median": 64.0,
+    "std": 16706.921875,
+    "importance": 0.0315026193857193
+  },
+  {
+    "name": "Fwd Packets/s",
+    "min": 0.0,
+    "max": 3000000.0,
+    "mean": 22257.708984375,
+    "median": 3.8052127361297607,
+    "std": 132874.234375,
+    "importance": 0.000786517804954201
+  },
+  {
+    "name": "Bwd Packets/s",
+    "min": 0.0,
+    "max": 2000000.0,
+    "mean": 6512.1591796875,
+    "median": 2.4472692012786865,
+    "std": 35401.02734375,
+    "importance": 0.003972908481955528
+  },
+  {
+    "name": "Min Packet Length",
+    "min": 0.0,
+    "max": 1330.0,
+    "mean": 7.6696577072143555,
+    "median": 0.0,
+    "std": 22.984495162963867,
+    "importance": 0.016491519287228584
+  },
+  {
+    "name": "Max Packet Length",
+    "min": 0.0,
+    "max": 23360.0,
+    "mean": 2076.410888671875,
+    "median": 115.0,
+    "std": 3082.92333984375,
+    "importance": 0.011459841392934322
+  },
+  {
+    "name": "Packet Length Mean",
+    "min": 0.0,
+    "max": 2109.333251953125,
+    "mean": 333.0602722167969,
+    "median": 64.0,
+    "std": 455.3912353515625,
+    "importance": 0.005250039044767618
+  },
+  {
+    "name": "Packet Length Std",
+    "min": 0.0,
+    "max": 4380.48779296875,
+    "mean": 663.4607543945312,
+    "median": 36.149688720703125,
+    "std": 982.6915893554688,
+    "importance": 0.0008210396626964211
+  },
+  {
+    "name": "Packet Length Variance",
+    "min": 0.0,
+    "max": 19200000.0,
+    "mean": 1405781.0,
+    "median": 1306.800048828125,
+    "std": 2777765.25,
+    "importance": 0.00028820152510888875
+  },
+  {
+    "name": "FIN Flag Count",
+    "min": 0.0,
+    "max": 1.0,
+    "mean": 0.03371221572160721,
+    "median": 0.0,
+    "std": 0.18048742413520813,
+    "importance": 0.010649150237441063
+  },
+  {
+    "name": "SYN Flag Count",
+    "min": 0.0,
+    "max": 1.0,
+    "mean": 0.05110790580511093,
+    "median": 0.0,
+    "std": 0.22021780908107758,
+    "importance": 0.0028925880324095488
+  },
+  {
+    "name": "RST Flag Count",
+    "min": 0.0,
+    "max": 1.0,
+    "mean": 0.00011730067490134388,
+    "median": 0.0,
+    "std": 0.010829907841980457,
+    "importance": 0.0
+  },
+  {
+    "name": "PSH Flag Count",
+    "min": 0.0,
+    "max": 1.0,
+    "mean": 0.5428792834281921,
+    "median": 1.0,
+    "std": 0.49815797805786133,
+    "importance": 0.009509953670203686
+  },
+  {
+    "name": "ACK Flag Count",
+    "min": 0.0,
+    "max": 1.0,
+    "mean": 0.2909643352031708,
+    "median": 0.0,
+    "std": 0.45420709252357483,
+    "importance": 0.0006333545316010714
+  },
+  {
+    "name": "URG Flag Count",
+    "min": 0.0,
+    "max": 1.0,
+    "mean": 0.049301475286483765,
+    "median": 0.0,
+    "std": 0.21649672091007233,
+    "importance": 0.0087384432554245
+  },
+  {
+    "name": "ECE Flag Count",
+    "min": 0.0,
+    "max": 1.0,
+    "mean": 0.00011730067490134388,
+    "median": 0.0,
+    "std": 0.010829907841980457,
+    "importance": 0.0
+  },
+  {
+    "name": "Down/Up Ratio",
+    "min": 0.0,
+    "max": 7.0,
+    "mean": 0.6824201345443726,
+    "median": 1.0,
+    "std": 0.7466467022895813,
+    "importance": 0.010112839750945568
+  },
+  {
+    "name": "Average Packet Size",
+    "min": 0.0,
+    "max": 2190.46142578125,
+    "mean": 368.0086975097656,
+    "median": 81.11111450195312,
+    "std": 502.4377746582031,
+    "importance": 0.006497698370367289
+  },
+  {
+    "name": "Avg Fwd Segment Size",
+    "min": 0.0,
+    "max": 5939.28564453125,
+    "mean": 61.01660919189453,
+    "median": 14.333333015441895,
+    "std": 200.9778594970703,
+    "importance": 0.031502895057201385
+  },
+  {
+    "name": "Avg Bwd Segment Size",
+    "min": 0.0,
+    "max": 4370.6865234375,
+    "mean": 643.0654907226562,
+    "median": 60.0,
+    "std": 933.0509643554688,
+    "importance": 0.009271342307329178
+  },
+  {
+    "name": "Fwd Header Length.1",
+    "min": 0.0,
+    "max": 3659748.0,
+    "mean": 239.2386016845703,
+    "median": 80.0,
+    "std": 12873.7001953125,
+    "importance": 0.03858631104230881
+  },
+  {
+    "name": "Subflow Fwd Packets",
+    "min": 1.0,
+    "max": 174013.0,
+    "mean": 9.027389526367188,
+    "median": 3.0,
+    "std": 603.7697143554688,
+    "importance": 0.00044521052041091025
+  },
+  {
+    "name": "Subflow Fwd Bytes",
+    "min": 0.0,
+    "max": 2866110.0,
+    "mean": 701.1608276367188,
+    "median": 56.0,
+    "std": 17275.48046875,
+    "importance": 0.04897217079997063
+  },
+  {
+    "name": "Subflow Bwd Packets",
+    "min": 0.0,
+    "max": 232402.0,
+    "mean": 9.698854446411133,
+    "median": 2.0,
+    "std": 812.795654296875,
+    "importance": 0.002575544873252511
+  },
+  {
+    "name": "Subflow Bwd Bytes",
+    "min": 0.0,
+    "max": 512412352.0,
+    "mean": 13798.9453125,
+    "median": 142.0,
+    "std": 1772635.5,
+    "importance": 0.022299926728010178
+  },
+  {
+    "name": "Init_Win_bytes_forward",
+    "min": -1.0,
+    "max": 65535.0,
+    "mean": 10102.34765625,
+    "median": 1024.0,
+    "std": 13987.0361328125,
+    "importance": 0.004194391425698996
+  },
+  {
+    "name": "Init_Win_bytes_backward",
+    "min": -1.0,
+    "max": 65535.0,
+    "mean": 1391.978515625,
+    "median": 116.0,
+    "std": 6528.6328125,
+    "importance": 0.01674944907426834
+  },
+  {
+    "name": "act_data_pkt_fwd",
+    "min": 0.0,
+    "max": 166021.0,
+    "mean": 5.348969459533691,
+    "median": 1.0,
+    "std": 570.2521362304688,
+    "importance": 0.05475286766886711
+  },
+  {
+    "name": "min_seg_size_forward",
+    "min": 0.0,
+    "max": 60.0,
+    "mean": 26.41972541809082,
+    "median": 24.0,
+    "std": 6.147447109222412,
+    "importance": 0.0252017080783844
+  },
+  {
+    "name": "Active Mean",
+    "min": 0.0,
+    "max": 28700000.0,
+    "mean": 289086.21875,
+    "median": 0.0,
+    "std": 1233514.0,
+    "importance": 0.0022845501080155373
+  },
+  {
+    "name": "Active Std",
+    "min": 0.0,
+    "max": 38100000.0,
+    "mean": 97230.015625,
+    "median": 0.0,
+    "std": 709664.875,
+    "importance": 0.002015662845224142
+  },
+  {
+    "name": "Active Max",
+    "min": 0.0,
+    "max": 66100000.0,
+    "mean": 382087.34375,
+    "median": 0.0,
+    "std": 1581167.125,
+    "importance": 0.0004150848835706711
+  },
+  {
+    "name": "Active Min",
+    "min": 0.0,
+    "max": 26900000.0,
+    "mean": 222607.8125,
+    "median": 0.0,
+    "std": 1129921.625,
+    "importance": 0.054037466645240784
+  },
+  {
+    "name": "Idle Mean",
+    "min": 0.0,
+    "max": 120000000.0,
+    "mean": 14521371.0,
+    "median": 0.0,
+    "std": 30282314.0,
+    "importance": 0.0004010363481938839
+  },
+  {
+    "name": "Idle Std",
+    "min": 0.0,
+    "max": 74200000.0,
+    "mean": 1394889.75,
+    "median": 0.0,
+    "std": 6754511.5,
+    "importance": 0.028663422912359238
+  },
+  {
+    "name": "Idle Max",
+    "min": 0.0,
+    "max": 120000000.0,
+    "mean": 15851365.0,
+    "median": 0.0,
+    "std": 31494174.0,
+    "importance": 0.01709703728556633
+  },
+  {
+    "name": "Idle Min",
+    "min": 0.0,
+    "max": 120000000.0,
+    "mean": 13472092.0,
+    "median": 0.0,
+    "std": 30064846.0,
+    "importance": 0.008975468575954437
+  }
+]

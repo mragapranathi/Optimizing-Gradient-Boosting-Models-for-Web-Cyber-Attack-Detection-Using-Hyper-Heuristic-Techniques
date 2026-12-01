@@ -1,0 +1,79 @@
+Feature,Importance
+Avg Fwd Segment Size,0.28074092
+Fwd Packet Length Max,0.24796903
+Fwd Packet Length Mean,0.14852643
+Subflow Fwd Bytes,0.10516865
+Total Length of Fwd Packets,0.10170778
+Fwd Header Length,0.028289236
+Fwd Header Length.1,0.013594056
+Fwd IAT Std,0.009498013
+act_data_pkt_fwd,0.009175546
+Flow IAT Min,0.0032366463
+Flow Packets/s,0.0032311822
+Init_Win_bytes_forward,0.00297676
+min_seg_size_forward,0.0028729
+ACK Flag Count,0.0025530397
+PSH Flag Count,0.0024565167
+Flow Duration,0.002270794
+Fwd IAT Min,0.0019587253
+Bwd Packet Length Mean,0.001942731
+Fwd IAT Max,0.0019152107
+Bwd IAT Std,0.0019123674
+Fwd IAT Total,0.0017932556
+Fwd IAT Mean,0.001776434
+Avg Bwd Segment Size,0.0017392925
+Bwd Packets/s,0.0016341624
+Bwd Packet Length Min,0.0014541424
+Bwd IAT Total,0.0014202622
+Bwd Header Length,0.0013901825
+Destination Port,0.0013894167
+Bwd IAT Mean,0.0012907685
+Average Packet Size,0.0011991838
+Total Backward Packets,0.0010260275
+Fwd Packet Length Std,0.00096196576
+Init_Win_bytes_backward,0.00081735454
+Bwd IAT Min,0.0007687341
+Total Length of Bwd Packets,0.0007438115
+Max Packet Length,0.0006729601
+Bwd IAT Max,0.0006728877
+Flow Bytes/s,0.00062134507
+Bwd Packet Length Max,0.0006079782
+Packet Length Std,0.0005941943
+Bwd Packet Length Std,0.00058754394
+FIN Flag Count,0.0004993987
+Idle Mean,0.00045379944
+Fwd Packets/s,0.0004220976
+Packet Length Mean,0.00035727338
+Min Packet Length,0.00034784502
+Down/Up Ratio,0.00028521844
+Flow IAT Max,0.00027291416
+Idle Min,0.00025760932
+Fwd Packet Length Min,0.00022949117
+Flow IAT Mean,0.00022425236
+Active Max,0.00021807365
+Subflow Bwd Bytes,0.00020968582
+URG Flag Count,0.00020732789
+Idle Max,0.00020402145
+Flow IAT Std,0.00017258321
+Total Fwd Packets,0.00013632531
+Active Mean,8.92027e-05
+Subflow Fwd Packets,8.888662e-05
+Active Min,8.176065e-05
+Subflow Bwd Packets,6.588467e-05
+Packet Length Variance,1.653993e-05
+Idle Std,1.4504387e-06
+SYN Flag Count,0.0
+RST Flag Count,0.0
+Fwd PSH Flags,0.0
+Bwd URG Flags,0.0
+Fwd URG Flags,0.0
+Bwd PSH Flags,0.0
+ECE Flag Count,0.0
+Bwd Avg Bulk Rate,0.0
+Bwd Avg Packets/Bulk,0.0
+Bwd Avg Bytes/Bulk,0.0
+Fwd Avg Bulk Rate,0.0
+Fwd Avg Packets/Bulk,0.0
+Fwd Avg Bytes/Bulk,0.0
+CWE Flag Count,0.0
+Active Std,0.0

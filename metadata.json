@@ -1,0 +1,6 @@
+{
+  "name": "CyberSentinel IDS — CICIDS2017 Hyper-Heuristic XGBoost",
+  "description": "Multiclass Network Intrusion Detection System using CICIDS2017, XGBoost, and Hyper-Heuristic Optimization across Benign and 14 cyberattack categories.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

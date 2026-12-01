@@ -1,0 +1,2 @@
+Baseline Accuracy,Baseline Precision,Baseline Recall,Baseline F1,Optimized Accuracy,Optimized Precision,Optimized Recall,Optimized F1,Best Validation F1,Best n_estimators,Best max_depth,Best learning_rate,Best subsample,Best colsample_bytree
+0.9993274574351351,0.9977328547137729,0.9993944211044246,0.9985629467155769,0.9993363066794095,0.9976201269265639,0.9995458158283184,0.9985820429924565,0.9978614200171086,75,6,0.15,0.8,0.6
