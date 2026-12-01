@@ -1,0 +1,582 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../figures/}{./figures/}}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+\title{Optimizing XGBoost for Multiclass Network Intrusion Detection Using Hyper-Heuristic Techniques}
+
+\author{
+\IEEEauthorblockN{[Author 1 Full Name]\IEEEauthorrefmark{1}, [Author 2 Full Name]\IEEEauthorrefmark{1}, and [Author 3 Full Name]\IEEEauthorrefmark{1}}
+\IEEEauthorblockA{\IEEEauthorrefmark{1}[Department Name Placeholder], [Institution / University Name Placeholder], [City, Country Placeholder]\\
+Email: \{[author1@institution.edu], [author2@institution.edu], [author3@institution.edu]\}}
+}
+
+\maketitle
+
+\begin{abstract}
+Modern enterprise networks and web-facing services face multi-stage cyber threats spanning volumetric denial-of-service floods, credential brute-forcing, cross-site scripting (XSS), SQL injection, botnets, and low-footprint infiltration. While Extreme Gradient Boosting (XGBoost) delivers strong discriminative accuracy on tabular flow telemetry, default hyperparameter configurations struggle under severe multiclass imbalance across heterogeneous attack families. This paper presents an end-to-end 15-class Network Intrusion Detection System (NIDS) evaluated on the complete eight-file CICIDS2017 benchmark (2,830,743 raw flows; 2,621,364 cleaned flows) under strict memory-bounded streaming ingestion (4.0 GiB RAM) and zero-leakage feature preparation. After a stratified 60/20/20 split and training-only variance filtering (reducing 78 raw flow features to 68 active attributes), inverse-frequency sample weighting is paired with a selection hyper-heuristic optimizer comprising four low-level operators ($H_1$--$H_4$) across a 640,000-configuration nine-dimensional XGBoost search space. Over 12 search iterations on a stratified search subset, the hyper-heuristic raised validation Macro F1-score from 0.8858 to 0.9054 via learning-rate and $L_1/L_2$ regularization tuning ($H_1$). Evaluated on an untouched held-out test set of 28,418 flows across all 15 CICIDS2017 categories, the optimized model improved overall accuracy from 99.16\% to 99.19\% and weighted F1-score from 0.9918 to 0.9920, achieving $\ge$0.99 F1 on 10 attack and benign classes and improving \textit{Bot} (+0.0059), \textit{DoS Slowhttptest} (+0.0029), and \textit{Web Attack -- Brute Force} (+0.0254). Honest class-wise auditing further reveals a slight test Macro F1 reduction (0.9313 to 0.9280) driven by flow-level feature overlap between \textit{Web Attack -- Brute Force} and \textit{Web Attack -- XSS}, offering concrete empirical guidance for future validation-driven optimization without test-set leakage.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Network intrusion detection, CICIDS2017, multiclass classification, XGBoost, selection hyper-heuristics, class imbalance, cost-sensitive learning.
+\end{IEEEkeywords}
+
+\section{Introduction}
+The expansion of cloud-hosted web applications, APIs, and distributed enterprise services has widened the attack surface exposed to automated reconnaissance, application-layer exploits, credential stuffing, and denial-of-service campaigns \cite{ahmad2021network,kilincer2021machine}. Traditional signature-based intrusion detection systems (IDS) match known byte sequences or static rule sets, leaving organizations vulnerable to zero-day variants, encrypted transport patterns, and polymorphic payloads. Consequently, anomaly- and behavior-based Network Intrusion Detection Systems (NIDS) powered by supervised machine learning over bidirectional flow statistics have become central to modern Security Operations Center (SOC) architectures \cite{sharafaldin2018toward,ahmad2021network}.
+
+Among supervised learners for tabular flow data, gradient boosted decision trees—and specifically eXtreme Gradient Boosting (XGBoost) \cite{chen2016xgboost}—have emerged as leading classifiers due to their native handling of non-linear feature interactions, histogram-based split acceleration, sparsity-aware branching, and explicit $L_1/L_2$ leaf-weight regularization \cite{friedman2001greedy,dhaliwal2018effective}. In practical intrusion benchmarks such as CICIDS2017 \cite{sharafaldin2018toward}, however, two challenges undermine out-of-the-box XGBoost configurations:
+\begin{enumerate}
+    \item \textbf{Extreme Multiclass Skew:} Benign background flows and high-volume attacks (e.g., \textit{DoS Hulk}, \textit{PortScan}, \textit{DDoS}) outnumber rare high-impact exploits (\textit{Heartbleed}, \textit{Web Attack -- Sql Injection}, \textit{Infiltration}, \textit{Web Attack -- XSS}) by up to five orders of magnitude \cite{panigrahi2018detailed,he2009learning}.
+    \item \textbf{High-Dimensional Hyperparameter Coupling:} Simultaneously tuning learning rate, tree depth, ensemble size, minimum child hessian weight, split-loss threshold, row/column subsampling, and regularization penalties via exhaustive grid search is computationally prohibitive under constrained compute budgets \cite{bergstra2012random,chimphlee2024hyperparameters}.
+\end{enumerate}
+
+As a preliminary exploratory study prior to this work, we evaluated a binary (\textit{BENIGN} vs.\ \textit{ATTACK}) XGBoost and hyper-heuristic pipeline over a three-file CICIDS2017 subset (565,018 deduplicated flows), observing 99.94\% binary accuracy and 0.9987 binary F1-score for both baseline and tuned models. While validating the feasibility of heuristic search, collapsing all attacks into a single malicious class masks severe per-attack generalization challenges—particularly among subtle application-layer web attacks—that SOC analysts must distinguish for actionable incident response.
+
+To address these limitations, this study designs, implements, and rigorously evaluates a full \textbf{15-class} CICIDS2017 multiclass intrusion detection pipeline combining leakage-free preprocessing, inverse-frequency cost-sensitive sample weighting, and a four-operator selection hyper-heuristic framework ($H_1$--$H_4$). The principal contributions of this work are summarized as follows:
+\begin{itemize}
+    \item \textbf{Memory-Bounded 8-File Streaming Pipeline:} We process all 2,830,743 raw rows across the complete eight-file CICIDS2017 corpus into 2,621,364 cleaned flows inside a 4.0 GiB RAM environment using chunked \texttt{float32} ingestion, Latin-1 label normalization, and minority-preserving stratified capping (retaining 100\% of all 11 rare and medium attack classes).
+    \item \textbf{Zero-Leakage Feature Preparation:} We enforce strict train-only fitting of \texttt{VarianceThreshold} (pruning 10 constant zero-variance attributes from 78 down to 68 active features) and \texttt{LabelEncoder} after stratified 60/20/20 partitioning.
+    \item \textbf{Selection Hyper-Heuristic Optimization for Multiclass XGBoost:} We formulate a high-level search controller over four complementary low-level heuristic operators ($H_1$--$H_4$) targeting Validation Macro F1 across a 9-parameter space ($|\Theta|=640{,}000$), improving Validation Macro F1 from 0.8858 to 0.9054 within 12 evaluations.
+    \item \textbf{Transparent Test Auditing and Web Deployment:} Preserving the 28,418-flow test split strictly untouched, we report exact per-class trade-offs—including overall accuracy gains (99.16\% to 99.19\%) alongside a modest test Macro F1 drop (0.9313 to 0.9280) linked to \textit{Web Attack -- Brute Force}/\textit{XSS} boundary shifts—and integrate the serialized models into a live FastAPI/React IDS service sustaining 47,408 flows/s batch throughput.
+\end{itemize}
+
+The remainder of this paper is organized as follows. Section~II reviews related work. Section~III formalizes the problem statement and research gap. Section~IV details the mathematical methodology and hyper-heuristic algorithm. Section~V describes the CICIDS2017 dataset and preprocessing statistics. Section~VI presents the experimental environment and optimization dynamics. Section~VII reports untouched test evaluation results. Section~VIII discusses class-wise trade-offs and validation-protocol lessons, and Section~IX concludes with future directions.
+
+\section{Related Work}
+\subsection{Machine Learning and Gradient Boosting for NIDS}
+Comprehensive surveys by Ahmad et al.~\cite{ahmad2021network} and K{\i}l{\i}n{\c{c}}er et al.~\cite{kilincer2021machine} establish that tree-based ensembles consistently rival or outperform deep neural architectures on structured flow-summary datasets while requiring substantially lower training overhead and offering transparent feature-importance rankings. Following Friedman's gradient boosting machine formulation \cite{friedman2001greedy}, Chen and Guestrin introduced XGBoost \cite{chen2016xgboost}, incorporating regularized leaf weights, second-order Taylor loss approximations, and cache-aware quantile sketching. Dhaliwal et al.~\cite{dhaliwal2018effective} demonstrated the efficacy of XGBoost on NSL-KDD intrusion benchmarks, achieving strong detection accuracy over classical single-tree and kernel baselines.
+
+\subsection{CICIDS2017 Dataset Characterization and Imbalance}
+Sharafaldin et al.~\cite{sharafaldin2018toward} introduced CICIDS2017 using the CICFlowMeter feature extractor to capture realistic five-day enterprise traffic covering 14 distinct attack vectors alongside normal baseline activity. Subsequent critical analyses exposed significant data-engineering challenges in the raw CSV releases. Panigrahi and Borah \cite{panigrahi2018detailed} documented extreme class skewness, missing or infinite values, duplicate records, and high feature redundancy. Engelen et al.~\cite{engelen2021troubleshooting} and Rosay et al.~\cite{rosay2021cicids} further identified flow-termination and labeling artifacts affecting portions of the raw captures, underscoring the necessity of disciplined cleaning, deduplication, and transparent class-wise reporting. For skewed learning tasks, He and Garcia \cite{he2009learning} contrasted data-level oversampling methods—such as SMOTE \cite{chawla2002smote}, which can synthesize noisy borderline samples in overlapping feature manifolds—against algorithmic cost-sensitive weighting that preserves authentic empirical feature distributions.
+
+\subsection{Hyperparameter Optimization and Hyper-Heuristics}
+Exhaustive grid search scales exponentially with hyperparameter dimensionality, whereas random search offers higher efficiency across low-effective-dimensionality spaces \cite{bergstra2012random}. Within cybersecurity, metaheuristic and automated tuning approaches have increasingly targeted XGBoost: Zong et al.~\cite{zong2021intrusion} coupled an improved Whale Optimization Algorithm with XGBoost for network intrusion detection, while Chimphlee and Chimphlee \cite{chimphlee2024hyperparameters} investigated hyperparameter-optimized XGBoost on CSE-CIC-IDS 2018. In contrast to single-paradigm swarm optimizers, Burke et al.~\cite{burke2013hyper} and Drake et al.~\cite{drake2020recent} formalized \textit{selection hyper-heuristics} that operate over a space of modular low-level perturbation heuristics rather than directly encoding domain solutions, enabling structured exploration across distinct parameter subspaces (e.g., regularization vs.\ tree topology vs.\ stochastic subsampling). Table~\ref{tab:related_work} summarizes key differences between prior literature and the present study.
+
+\begin{table*}[t]
+\centering
+\caption{Comparison of Representative Prior Work and the Proposed Multiclass Intrusion Detection Framework}
+\label{tab:related_work}
+\begin{tabular}{@{}p{2.4cm}p{2.3cm}p{2.6cm}p{3.0cm}p{4.8cm}@{}}
+\toprule
+\textbf{Study / Reference} & \textbf{Benchmark} & \textbf{Classifier / Method} & \textbf{Optimization / Imbalance} & \textbf{Scope \& Key Distinction} \\
+\midrule
+Sharafaldin et al.~\cite{sharafaldin2018toward} & CICIDS2017 & RF, ID3, Adaboost, MLP & Default tuning; raw flow benchmark & Introduced 15-class CICFlowMeter benchmark; no hyper-heuristic tuning. \\
+Dhaliwal et al.~\cite{dhaliwal2018effective} & NSL-KDD & XGBoost & Static parameters & Legacy dataset; did not address modern 15-class CICIDS2017 skew. \\
+Panigrahi \& Borah \cite{panigrahi2018detailed} & CICIDS2017 & Dataset Analysis & Skewness \& resampling analysis & Documented infinite/NaN/duplicate pitfalls; did not optimize XGBoost. \\
+Zong et al.~\cite{zong2021intrusion} & NIDS Benchmarks & Improved WOA + XGBoost & Swarm metaheuristic search & Population-based continuous search; no modular $H_1$--$H_4$ selection or web IDS. \\
+Chimphlee \& Chimphlee \cite{chimphlee2024hyperparameters} & CSE-CIC-IDS 2018 & HO-XGBoost & Hyperparameter tuning & Evaluated on 2018 corpus; did not audit validation-to-test Macro F1 gap on web attacks. \\
+\textbf{Proposed Work} & \textbf{Full 8-File CICIDS2017} & \textbf{15-Class Hist-XGBoost} & \textbf{Selection Hyper-Heuristic ($H_1$--$H_4$) + Balanced Weights} & \textbf{4 GiB streaming ingestion, zero-leakage 78$\rightarrow$68 filtering, honest 15-class test audit, live SOC API.} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Problem Statement and Research Gap}
+Let $\mathcal{D} = \{(\mathbf{x}_i^{\text{raw}}, y_i)\}_{i=1}^{N}$ denote a network flow dataset where each raw vector $\mathbf{x}_i^{\text{raw}} \in \mathbb{R}^{d_0}$ ($d_0 = 78$ CICFlowMeter features) maps to a discrete traffic label $y_i \in \{0, 1, \dots, K-1\}$ with $K = 15$ distinct categories (\textit{BENIGN} plus 14 attack types). Across the cleaned eight-file CICIDS2017 corpus ($N_{\text{clean}} = 2{,}621{,}364$), the majority-to-minority class ratio reaches $2{,}178{,}503 : 11 \approx 198{,}046 : 1$ (\textit{BENIGN} vs.\ \textit{Heartbleed}). Standard accuracy-driven training severely under-weights rare intrusion categories, yielding high overall accuracy while missing critical low-volume threats.
+
+Furthermore, existing XGBoost-based IDS studies frequently exhibit three methodological gaps:
+\begin{enumerate}
+    \item \textbf{Subset Bias or Binary Simplification:} Evaluating on only one or three capture days, or collapsing attacks into binary labels, obscures multi-class decision boundaries among concurrent HTTP web exploits (\textit{Brute Force}, \textit{XSS}, \textit{Sql Injection}).
+    \item \textbf{Preprocessing Data Leakage:} Fitting variance selectors, scalers, or synthetic oversamplers prior to train-test partitioning leaks distributional statistics from held-out flows into training.
+    \item \textbf{Unreported Validation-to-Test Generalization Gaps:} Tuning multiple coupled boosting hyperparameters on small validation subsets can improve validation Macro F1 while degrading calibrated test performance on borderline minority classes—a phenomenon rarely audited transparently.
+\end{enumerate}
+This research addresses these gaps through a leakage-free streaming pipeline, cost-sensitive sample weighting, a structured selection hyper-heuristic optimizer targeting Macro F1 on a dedicated validation partition, and an unedited held-out test audit.
+
+\section{Proposed Methodology}
+\subsection{End-to-End System Architecture}
+Fig.~\ref{fig:architecture} illustrates the complete eight-stage workflow spanning raw CSV ingestion through SOC deployment. Each stage is strictly isolated by data partition so that test flows never influence feature filtering, class weighting, or hyperparameter selection.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.96\textwidth]{fig1_system_architecture.pdf}
+\caption{End-to-end 15-class XGBoost network intrusion detection and selection hyper-heuristic optimization pipeline.}
+\label{fig:architecture}
+\end{figure*}
+
+\subsection{Memory-Bounded Streaming Cleaning and Stratified Sampling}
+To process all 2.83 million records within 4.0 GiB of system RAM without memory exhaustion, the eight CICIDS2017 CSV files are downloaded sequentially and streamed in 120,000-row chunks. Within each chunk: (i) column headers are whitespace-trimmed; (ii) label strings undergo Latin-1 character normalization (mapping malformed dash encodings to standard ASCII hyphens); (iii) all 78 numeric flow attributes are cast to IEEE 754 single-precision floating point (\texttt{float32}); (iv) $+\infty$ and $-\infty$ values are replaced with \texttt{NaN} and dropped; and (v) exact chunk-level duplicate rows are removed before deleting temporary disk caches.
+
+To retain full statistical diversity across all rare threats while bounding peak training memory, we apply a selective majority-only capping policy: 100\% of all 11 minority and medium attack classes are preserved, while massive classes are stratified-capped at 48,000 \textit{BENIGN} flows (6,000 per capture file) and 20,000 flows each for \textit{DoS Hulk}, \textit{PortScan}, and \textit{DDoS}. Cross-file deduplication reduces the preliminary 142,411 selected rows to a final working corpus of $N_{\text{work}} = 142{,}086$ unique flows across all 15 categories.
+
+\subsection{Multiclass Intrusion Detection Formulation and Variance Selection}
+The working corpus is partitioned via two-stage stratified random sampling (\texttt{seed=42}) into 60\% training ($\mathcal{D}_{\text{train}}$, $N_{\text{tr}} = 85{,}251$), 20\% validation ($\mathcal{D}_{\text{val}}$, $N_{\text{val}} = 28{,}417$), and 20\% untouched test ($\mathcal{D}_{\text{test}}$, $N_{\text{te}} = 28{,}418$). Feature selection and target encoding are fit exclusively on $\mathcal{D}_{\text{train}}$ to prevent validation or test leakage.
+
+\begin{equation}
+\begin{aligned}
+\sigma_j^2 &= \frac{1}{N_{\text{tr}}} \sum_{i=1}^{N_{\text{tr}}} \left(x_{i,j}^{\text{raw}} - \bar{x}_j\right)^2, \quad S = \left\{ j \in \{1,\dots,78\} : \sigma_j^2 > 0 \right\}, \\
+\mathbf{x}_i &= \left[x_{i,j}^{\text{raw}}\right]_{j \in S} \in \mathbb{R}^{d}, \qquad y_i = \mathcal{E}(\text{Label}_i) \in \{0, 1, \dots, K-1\}.
+\end{aligned}
+\label{eq:variance}
+\end{equation}
+\textbf{Where:} $x_{i,j}^{\text{raw}}$ is the $j$-th \texttt{float32} feature of raw flow $i$ ($d_0 = 78$ total columns), $\bar{x}_j = \frac{1}{N_{\text{tr}}}\sum_{i=1}^{N_{\text{tr}}} x_{i,j}^{\text{raw}}$ is the training mean, $\sigma_j^2$ is the training population variance, $S$ is the index set of retained non-constant features ($d = |S| = 68$), $\mathbf{x}_i$ is the filtered input vector, $K = 15$ is the total number of traffic classes, and $\mathcal{E}(\cdot)$ is the alphabetical string-to-integer label encoder (\textit{BENIGN} $\mapsto 0$ through \textit{Web Attack -- XSS} $\mapsto 14$).
+
+\textbf{Internal working:} In \texttt{prepare\_splits\_and\_features} (\texttt{data\_preprocessing.py}), scikit-learn's \texttt{VarianceThreshold(0.0)} \cite{pedregosa2011scikit} computes $\sigma_j^2$ across the 85,251 training rows and discards every column with $\sigma_j^2 = 0$; \texttt{LabelEncoder} is likewise fit only on training labels. Both fitted objects then transform $\mathcal{D}_{\text{val}}$ and $\mathcal{D}_{\text{test}}$ identically.
+
+\textbf{Example:} The column \textit{Bwd PSH Flags} equals $0.0$ in every training row, yielding $\sigma_j^2 = 0.0$ (dropped alongside nine other constant attributes), whereas \textit{Bwd Packet Length Max} varies across flows ($\sigma_j^2 > 0$) and enters $S$. A label string \texttt{"Web Attack - Brute Force"} encodes to $y_i = 12$.
+
+\textbf{Purpose:} Eliminating 10 constant attributes ($78 \rightarrow 68$) reduces memory overhead and avoids redundant tree checks, while integer label encoding aligns the 15 attack categories with XGBoost's multiclass API without data leakage.
+
+\subsection{Cost-Sensitive Class Imbalance Weighting}
+Rather than synthesizing artificial samples via SMOTE \cite{chawla2002smote}, we preserve authentic packet-flow distributions and counter severe class skewness using inverse-frequency sample weights computed on each fitted training partition:
+\begin{equation}
+w_i = \frac{N_{\text{split}}}{K \cdot N_{y_i}}, \qquad N_c = \sum_{m=1}^{N_{\text{split}}} \mathbb{I}(y_m = c).
+\label{eq:weights}
+\end{equation}
+\textbf{Where:} $w_i > 0$ is the training weight assigned to flow $i$, $N_{\text{split}}$ is the row count of the fitted training set ($N_{\text{tr}} = 85{,}251$ for full training; $N_{\text{search}} = 20{,}415$ during hyper-heuristic search), $K = 15$ is the number of classes, $N_c$ is the count of class $c$ in that split, and $\mathbb{I}(y_m = c)$ equals $1$ if $y_m = c$ and $0$ otherwise.
+
+\textbf{Internal working:} Executed via \texttt{compute\_sample\_weight("balanced", y)} in \texttt{baseline\_xgboost.py}, \texttt{optimized\_xgboost.py}, and \texttt{hyper\_heuristic.py}, (\ref{eq:weights}) equalizes total class weight so $\sum_{i:y_i=c} w_i = N_{\text{split}} / K$ for every class $c$, and passes the weight vector into \texttt{XGBClassifier.fit(..., sample\_weight=sample\_weights)}.
+
+\textbf{Example:} On $\mathcal{D}_{\text{train}}$ ($N_{\text{tr}} = 85{,}251$, $K = 15$), each \textit{BENIGN} flow ($N_0 = 28{,}748$) receives $w_i = 85{,}251 / (15 \times 28{,}748) = 0.1977$, each \textit{Web Attack -- Brute Force} flow ($N_{12} = 882$) receives $85{,}251 / (15 \times 882) = 6.4438$, and each rare \textit{Heartbleed} flow ($N_8 = 7$) receives $85{,}251 / (15 \times 7) = 811.9143$.
+
+\textbf{Purpose:} Prevents high-volume categories (\textit{BENIGN}, \textit{DoS Hulk}, \textit{PortScan}, \textit{DDoS}) from dominating gradient boosting updates and forces trees to learn discriminative splits for ultra-rare threats without synthetic distortion.
+
+\subsection{XGBoost Internal Multiclass Prediction Mechanism}
+Both Baseline and Optimized models instantiate \texttt{XGBClassifier} with \texttt{objective="multi:softprob"}, \texttt{num\_class=15}, and \texttt{tree\_method="hist"} \cite{chen2016xgboost}. Internally, XGBoost maintains $K=15$ parallel sequences of $T$ regression trees (one tree per class per boosting round, totaling $15T$ trees). Given active flow $\mathbf{x}_i \in \mathbb{R}^{68}$, raw class-wise margin scores are accumulated additively:
+\begin{equation}
+F_{i,c}^{(T)} = z_0 + \sum_{t=1}^{T} \eta \, f_{t,c}(\mathbf{x}_i), \qquad c \in \{0, 1, \dots, 14\}.
+\label{eq:xgb_margin}
+\end{equation}
+\textbf{Where:} $F_{i,c}^{(T)} \in \mathbb{R}$ is the raw unnormalized score (margin/logit) for flow $i$ and class $c$, $z_0 = 0.5$ is the booster's initial \texttt{base\_score}, $T$ is the boosting-round count (\texttt{n\_estimators}: $100$ in Baseline, $180$ in Optimized), $\eta$ is the shrinkage \texttt{learning\_rate} ($0.10$ in Baseline, $0.20$ in Optimized), and $f_{t,c}(\mathbf{x}_i)$ is the leaf output of the $t$-th histogram decision tree for class $c$ (depth $\le D_{\max}$).
+
+\textbf{Internal working:} During inference, $\mathbf{x}_i$ traverses all $T$ trees assigned to class $c$ ($1{,}500$ total trees in Baseline; $2{,}700$ in Optimized). Each tree returns a leaf contribution scaled by $\eta$, and summing across $t=1,\dots,T$ plus $z_0 = 0.5$ yields the 15-element logit vector $\mathbf{F}_i^{(T)}$.
+
+\textbf{Example:} Passing a held-out \textit{Web Attack -- Brute Force} test flow through the 2,700 trees of Optimized XGBoost yields raw margins $F_{i,12}^{(180)} = +4.747$ for \textit{Brute Force}, $-3.642$ for \textit{XSS}, $-3.706$ for \textit{BENIGN}, and values between $-6.080$ and $-4.114$ for the remaining 12 classes.
+
+\textbf{Purpose:} Captures non-linear feature interactions across 68 flow telemetry attributes by combining many compact, depth-bounded corrective trees per attack class.
+
+The 15 raw class margins are converted into normalized multiclass probabilities via the \texttt{multi:softprob} softmax transformation:
+\begin{equation}
+\hat{p}_{i,c} = \frac{\exp\!\left(F_{i,c}^{(T)}\right)}{\sum_{k=0}^{14} \exp\!\left(F_{i,k}^{(T)}\right)}, \qquad \sum_{c=0}^{14} \hat{p}_{i,c} = 1.
+\label{eq:softmax}
+\end{equation}
+\textbf{Where:} $\hat{p}_{i,c} \in (0, 1)$ is the predicted probability that flow $i$ belongs to class $c$, and $F_{i,k}^{(T)}$ is the raw margin of class $k$ from (\ref{eq:xgb_margin}).
+
+\textbf{Internal working:} Calling \texttt{model.predict\_proba} invokes XGBoost's \texttt{multi:softprob} head, which exponentiates all 15 class margins and normalizes by their sum to produce a 15-element probability vector.
+
+\textbf{Example:} For the \textit{Brute Force} margins above, $\exp(4.747) = 115.238$, $\exp(-3.642) = 0.0262$, and $\exp(-3.706) = 0.0246$; dividing by $\sum_{k=0}^{14} \exp(F_{i,k}^{(180)}) \approx 115.378$ yields $\hat{p}_{i,12} = 0.99879$ (\textit{Brute Force}), $\hat{p}_{i,14} = 0.00023$ (\textit{XSS}), and $\hat{p}_{i,0} = 0.00021$ (\textit{BENIGN}).
+
+\textbf{Purpose:} Produces calibrated per-class probabilities needed both for cross-entropy optimization during training and for confidence-ranked SOC alerting during inference.
+
+Final discrete class selection chooses the class index with maximum predicted probability:
+\begin{equation}
+\hat{y}_i = \arg\max_{c \in \{0, 1, \dots, 14\}} \hat{p}_{i,c}.
+\label{eq:argmax}
+\end{equation}
+\textbf{Where:} $\hat{y}_i \in \{0, \dots, 14\}$ is the predicted integer label for flow $i$, decoded to its category string via $\mathcal{E}^{-1}(\hat{y}_i)$.
+
+\textbf{Internal working:} Implemented via \texttt{np.argmax(y\_proba, axis=1)} in \texttt{model\_evaluation.py} and \texttt{int(np.argmax(probs))} in \texttt{predict.py}, selecting the winning class from the 15-element softmax output.
+
+\textbf{Example:} Because $\hat{p}_{i,12} = 0.99879$ exceeds all other entries, $\hat{y}_i = 12$, which decodes to \texttt{"Web Attack - Brute Force"}.
+
+\textbf{Purpose:} Maps continuous multiclass probabilities into a single deterministic traffic label for alert generation and confusion-matrix evaluation.
+
+\subsection{Multiclass Training Objective vs.\ Evaluation Loss}
+Our implementation distinguishes the weighted regularized training objective from the unweighted evaluation log-loss metric. During fitting, XGBoost minimizes the sample-weighted \texttt{multi:softprob} cross-entropy augmented by explicit tree regularization \cite{chen2016xgboost}:
+\begin{equation}
+\begin{aligned}
+\mathcal{J}_{\text{train}} = -\sum_{i=1}^{N_{\text{split}}} w_i \sum_{c=0}^{14} y_{i,c} \ln\!\left(\hat{p}_{i,c}\right)
++ \sum_{t=1}^{T}\sum_{c=0}^{14} \Big[ &\gamma L_{t,c} + \alpha \sum_{l=1}^{L_{t,c}} |q_{t,c,l}| \\
+&+ \frac{\lambda}{2} \sum_{l=1}^{L_{t,c}} q_{t,c,l}^2 \Big].
+\end{aligned}
+\label{eq:train_obj}
+\end{equation}
+\textbf{Where:} $N_{\text{split}}$ is the training row count ($85{,}251$ full train or $20{,}415$ search subset), $w_i$ is the balanced sample weight from (\ref{eq:weights}), $y_{i,c} \in \{0,1\}$ is the one-hot ground-truth indicator ($1$ if $y_i=c$, $0$ otherwise), $\hat{p}_{i,c}$ is from (\ref{eq:softmax}), $L_{t,c}$ is the leaf count of tree $f_{t,c}$, $q_{t,c,l}$ is the $l$-th leaf weight, $\gamma$ (\texttt{gamma}) is the split-complexity penalty, and $\alpha, \lambda$ (\texttt{reg\_alpha}, \texttt{reg\_lambda}) are $L_1$ and $L_2$ leaf-weight penalties. Additionally, child nodes are pruned unless their weighted second-order Hessian sum meets $\sum_{i \in \text{leaf}} w_i h_{i,c} \ge m_{\min}$ (\texttt{min\_child\_weight}).
+
+\textbf{Internal working:} \texttt{XGBClassifier.fit} uses \texttt{eval\_metric="mlogloss"} internally while minimizing (\ref{eq:train_obj}) via histogram-binned gradient/Hessian statistics (\texttt{tree\_method="hist"}) with row subsampling $r_{\text{sub}}$ and feature subsampling $r_{\text{col}}$.
+
+\textbf{Example:} A training \textit{Heartbleed} flow ($w_i = 811.9143$) predicted at $\hat{p}_{i,8} = 0.90$ incurs weighted loss $-811.9143 \ln(0.90) = 85.54$, compared with $-0.1977 \ln(0.90) = 0.021$ for a \textit{BENIGN} flow at equal confidence, while Optimized $\alpha=0.1$ and $\lambda=2.0$ shrink oversized leaf weights $q_{t,c,l}$.
+
+\textbf{Purpose:} Directs tree splits toward separating rare intrusions while regularizing leaf magnitudes against overfitting.
+
+On the untouched test split $\mathcal{D}_{\text{test}}$, \texttt{model\_evaluation.py} evaluates probability calibration using \textbf{unweighted} clipped multiclass log loss:
+\begin{equation}
+\mathcal{L}_{\text{test}} = -\frac{1}{N_{\text{te}}} \sum_{i=1}^{N_{\text{te}}} \sum_{c=0}^{14} y_{i,c} \ln\!\left(\tilde{p}_{i,c}\right), \qquad \tilde{p}_{i,c} = \frac{\text{clip}(\hat{p}_{i,c},\, \epsilon,\, 1-\epsilon)}{\sum_{k=0}^{14} \text{clip}(\hat{p}_{i,k},\, \epsilon,\, 1-\epsilon)}.
+\label{eq:test_logloss}
+\end{equation}
+\textbf{Where:} $N_{\text{te}} = 28{,}418$ is the held-out test count, $\epsilon = 10^{-7}$ is the clipping bound, $\text{clip}(p,\epsilon,1-\epsilon) = \min(\max(p,\epsilon),1-\epsilon)$, and $\tilde{p}_{i,c}$ is the row-normalized clipped probability computed by \texttt{sklearn.metrics.log\_loss}.
+
+\textbf{Internal working:} Unlike (\ref{eq:train_obj}), no sample weights $w_i$ or regularization terms appear in (\ref{eq:test_logloss}): \texttt{np.clip(y\_proba, 1e-7, 1.0 - 1e-7)} prevents $\ln(0)$ before averaging cross-entropy uniformly across all 28,418 test flows.
+
+\textbf{Example:} A correctly classified \textit{BENIGN} test flow with $\hat{p}_{i,0} = 0.966152$ contributes $-\ln(0.966152) = 0.0344$ to the mean; averaging over $\mathcal{D}_{\text{test}}$ produces $0.025094$ (Baseline) and $0.028308$ (Optimized).
+
+\textbf{Purpose:} Quantifies true probabilistic calibration across the unweighted empirical test distribution without numerical underflow.
+
+\subsection{Selection Hyper-Heuristic Optimization Framework ($H_1$--$H_4$)}
+To tune XGBoost systematically without touching $\mathcal{D}_{\text{test}}$, \texttt{hyper\_heuristic.py} defines a nine-dimensional discrete configuration space $\Theta$ (\texttt{PARAM\_SPACE}, Table~\ref{tab:params}):
+\begin{equation}
+\boldsymbol{\theta} = \left(\eta,\, D_{\max},\, T,\, r_{\text{sub}},\, r_{\text{col}},\, m_{\min},\, \gamma,\, \alpha,\, \lambda\right) \in \Theta = \prod_{j=1}^{9} \mathcal{P}_j, \qquad |\Theta| = 5^4 \times 4^5 = 640{,}000.
+\label{eq:theta_space}
+\end{equation}
+\textbf{Where:} $\theta_1,\dots,\theta_9$ denote \texttt{learning\_rate} ($\eta$), \texttt{max\_depth} ($D_{\max}$), \texttt{n\_estimators} ($T$), \texttt{subsample} ($r_{\text{sub}}$), \texttt{colsample\_bytree} ($r_{\text{col}}$), \texttt{min\_child\_weight} ($m_{\min}$), \texttt{gamma} ($\gamma$), \texttt{reg\_alpha} ($\alpha$), and \texttt{reg\_lambda} ($\lambda$), and $\mathcal{P}_j$ are their discrete value sets (five choices for $\mathcal{P}_1,\mathcal{P}_2,\mathcal{P}_3,\mathcal{P}_5$; four choices for $\mathcal{P}_4,\mathcal{P}_6,\mathcal{P}_7,\mathcal{P}_8,\mathcal{P}_9$). Search initializes at baseline defaults $\boldsymbol{\theta}^{(0)} = (0.10, 6, 100, 0.80, 0.80, 1, 0.00, 0.00, 1.00)$.
+
+\textbf{Internal working:} Each candidate is stored as a 9-key dictionary sampled from \texttt{PARAM\_SPACE} while fixing \texttt{objective="multi:softprob"}, \texttt{num\_class=15}, \texttt{tree\_method="hist"}, and \texttt{random\_state=42}.
+
+\textbf{Example:} Starting from $\boldsymbol{\theta}^{(0)}$, search converges after 10 iterations to $\boldsymbol{\theta}^* = (0.20, 7, 180, 0.80, 0.80, 5, 0.00, 0.10, 2.00)$ inside the 640,000-point grid.
+
+\textbf{Purpose:} Bounds the coupled continuous-and-integer XGBoost hyperparameter search into an interpretable, reproducible discrete grid suited to 2-vCPU compute constraints.
+
+Following selection hyper-heuristic principles \cite{burke2013hyper,drake2020recent}, four modular low-level perturbation operators $\mathcal{H} = \{H_1, H_2, H_3, H_4\}$ modify designated coordinate subsets $\mathcal{I}_k \subseteq \{1,\dots,9\}$ of the current incumbent $\boldsymbol{\theta}^*$:
+\begin{equation}
+\begin{aligned}
+\theta_j' &= \begin{cases} u_j \sim \text{Uniform}(\mathcal{P}_j), & \text{if } j \in \mathcal{I}_k \\ \theta_j^*, & \text{if } j \notin \mathcal{I}_k \end{cases}, \qquad j \in \{1,\dots,9\}, \\
+\mathcal{I}_1 &= \{1, 8, 9\}\; (H_1),\quad \mathcal{I}_2 = \{2, 3, 6, 7\}\; (H_2), \\
+\mathcal{I}_3 &= \{4, 5\}\; (H_3),\quad \mathcal{I}_4 = \{1, 2, \dots, 9\}\; (H_4).
+\end{aligned}
+\label{eq:heuristics}
+\end{equation}
+\textbf{Where:} $\theta_j'$ is the $j$-th parameter of candidate $\boldsymbol{\theta}' = H_k(\boldsymbol{\theta}^*)$, $u_j \sim \text{Uniform}(\mathcal{P}_j)$ represents \texttt{random.choice(PARAM\_SPACE[key])}, $\mathcal{I}_1$ ($H_1$: Learning Rate \& Regularization) perturbs $(\eta, \alpha, \lambda)$, $\mathcal{I}_2$ ($H_2$: Tree Complexity \& Pruning) perturbs $(D_{\max}, T, m_{\min}, \gamma)$, $\mathcal{I}_3$ ($H_3$: Stochastic Row/Col Sampling) perturbs $(r_{\text{sub}}, r_{\text{col}})$, and $\mathcal{I}_4$ ($H_4$: Global Exploration) resamples all nine coordinates.
+
+\textbf{Internal working:} Unlike genetic crossover or swarm velocity updates, functions \texttt{heuristic\_h1\_learning\_and\_reg} through \texttt{heuristic\_h4\_global\_perturbation} copy \texttt{best\_params} and uniformly draw new discrete values solely for keys in $\mathcal{I}_k$ while leaving all other coordinates fixed.
+
+\textbf{Example:} Applying $H_1$ ($\mathcal{I}_1 = \{1,8,9\}$) at Iteration~10 to Iteration~5's incumbent $(0.10, 7, 180, 0.80, 0.80, 5, 0.00, 0.00, 1.00)$ freezes $(D_{\max}, T, r_{\text{sub}}, r_{\text{col}}, m_{\min}, \gamma) = (7, 180, 0.80, 0.80, 5, 0.00)$ and draws $(\eta, \alpha, \lambda) = (0.20, 0.10, 2.00)$, creating the best candidate $\boldsymbol{\theta}^{(10)}$.
+
+\textbf{Purpose:} Isolates tuning into functional subspaces—step/regularization, tree topology, sampling variance, and global restart—so short runs can refine promising structures rapidly.
+
+Over budget $M = 12$ iterations, the high-level controller executes deterministic round-robin initialization followed by uniform operator sampling and greedy elitist acceptance:
+\begin{equation}
+\begin{aligned}
+k_m &= \begin{cases} m, & 1 \le m \le 4 \\ \text{Uniform}\{1, 2, 3, 4\}, & 5 \le m \le 12 \end{cases}, \qquad \boldsymbol{\theta}^{(m)} = H_{k_m}\!\left(\boldsymbol{\theta}^*\right), \\
+(\boldsymbol{\theta}^*, s^*) &\leftarrow \begin{cases} \left(\boldsymbol{\theta}^{(m)},\, s^{(m)}\right), & \text{if } s^{(m)} > s^* \\ \left(\boldsymbol{\theta}^*,\, s^*\right), & \text{otherwise} \end{cases}.
+\end{aligned}
+\label{eq:hh_select}
+\end{equation}
+\textbf{Where:} $m \in \{1,\dots,12\}$ is the iteration index, $k_m \in \{1,2,3,4\}$ selects operator $H_{k_m}$, $s^{(m)} = \text{F1}_{\text{macro}}(\boldsymbol{\theta}^{(m)})$ is the validation fitness of candidate $\boldsymbol{\theta}^{(m)}$ trained on $\mathcal{D}_{\text{search}}$ ($N_{\text{search}} = 20{,}415$ rows, capping classes $>2{,}000$ at $2{,}000$ while retaining 100\% of smaller classes) and evaluated on $\mathcal{D}_{\text{val}}$ ($28{,}417$ rows), and $s^*$ is the best-so-far score initialized at $s^{(0)} = 0.885834$.
+
+\textbf{Internal working:} In \texttt{run\_hyper\_heuristic\_optimization}, \texttt{h\_idx = i if i < 4 else random.randint(0, 3)} guarantees all four heuristics execute once in iterations $1$–$4$ and selects uniformly thereafter. Every candidate is trained on $\mathcal{D}_{\text{search}}$ with balanced weights (\ref{eq:weights}), evaluated on $\mathcal{D}_{\text{val}}$, and accepted iff $s^{(m)} > s^*$. The complete loop is summarized in Algorithm~\ref{alg:hh}.
+
+\textbf{Example:} Iterations 1–4 scored $0.8056$–$0.8651 \le 0.885834$ and were discarded; Iteration~5 ($k_5=2, H_2$) achieved $s^{(5)} = 0.895212 > 0.885834$ (updating $\boldsymbol{\theta}^*$), and Iteration~10 ($k_{10}=1, H_1$) reached $s^{(10)} = 0.905378 > 0.895212$ (final $\boldsymbol{\theta}^*$).
+
+\textbf{Purpose:} Combines guaranteed initial coverage of every heuristic strategy with progressive elitist hill-climbing across $\mathcal{H}$ while keeping $\mathcal{D}_{\text{test}}$ completely untouched.
+
+\begin{algorithm}[t]
+\caption{Selection Hyper-Heuristic XGBoost Optimization}
+\label{alg:hh}
+\begin{algorithmic}[1]
+\REQUIRE Search set $\mathcal{D}_{\text{search}}$, validation set $\mathcal{D}_{\text{val}}$, search space $\Theta$, defaults $\boldsymbol{\theta}^{(0)}$, heuristics $\mathcal{H}=\{H_1,H_2,H_3,H_4\}$, budget $M=12$, seed $=42$.
+\ENSURE Best hyperparameter configuration $\boldsymbol{\theta}^*$, validation trajectory $\mathcal{T}$.
+\STATE Compute balanced weights $\mathbf{w}_{\text{search}}$ on $\mathcal{D}_{\text{search}}$ via (\ref{eq:weights}).
+\STATE Train $f_{\text{XGB}}(\mathcal{D}_{\text{search}}; \boldsymbol{\theta}^{(0)}, \mathbf{w}_{\text{search}})$ and evaluate $s^* \leftarrow \text{F1}_{\text{macro}}(\boldsymbol{\theta}^{(0)})$ on $\mathcal{D}_{\text{val}}$ via (\ref{eq:macro_f1}).
+\STATE Initialize incumbent $\boldsymbol{\theta}^* \leftarrow \boldsymbol{\theta}^{(0)}$, history $\mathcal{T} \leftarrow \emptyset$.
+\FOR{$m = 1$ \TO $M$}
+    \STATE Select operator index $k_m$ via (\ref{eq:hh_select}) ($H_1$--$H_4$ for $m \le 4$; uniform for $m > 4$).
+    \STATE Generate candidate $\boldsymbol{\theta}^{(m)} \leftarrow H_{k_m}(\boldsymbol{\theta}^*)$ via (\ref{eq:heuristics}).
+    \STATE Train $f_{\text{XGB}}(\mathcal{D}_{\text{search}}; \boldsymbol{\theta}^{(m)}, \mathbf{w}_{\text{search}})$.
+    \STATE Compute validation fitness $s^{(m)} \leftarrow \text{F1}_{\text{macro}}(\boldsymbol{\theta}^{(m)})$ on $\mathcal{D}_{\text{val}}$ via (\ref{eq:macro_f1}).
+    \IF{$s^{(m)} > s^*$}
+        \STATE $s^* \leftarrow s^{(m)}$; $\boldsymbol{\theta}^* \leftarrow \boldsymbol{\theta}^{(m)}$.
+    \ENDIF
+    \STATE Append $(m, H_{k_m}, \boldsymbol{\theta}^{(m)}, s^{(m)}, s^*)$ to $\mathcal{T}$.
+\ENDFOR
+\RETURN $\boldsymbol{\theta}^*, \mathcal{T}$.
+\end{algorithmic}
+\end{algorithm}
+
+Once $\boldsymbol{\theta}^*$ is returned, the final Optimized model is trained from scratch on full $\mathcal{D}_{\text{train}}$ ($N_{\text{tr}} = 85{,}251$) using balanced weights $\mathbf{w}_{\text{train}}$ and evaluated once alongside Baseline XGBoost on $\mathcal{D}_{\text{test}}$.
+
+\subsection{Optimization Fitness Function: Validation Macro F1}
+Each hyper-heuristic candidate $\boldsymbol{\theta}^{(m)}$ is scored exclusively on $\mathcal{D}_{\text{val}}$ ($N_{\text{val}} = 28{,}417$) using unweighted Macro F1:
+\begin{equation}
+\text{F1}_{\text{macro}}(\boldsymbol{\theta}) = \frac{1}{15} \sum_{c=0}^{14} \text{F1}_c, \qquad \text{F1}_c = \begin{cases} \dfrac{2\,\text{TP}_c}{2\,\text{TP}_c + \text{FP}_c + \text{FN}_c}, & 2\,\text{TP}_c + \text{FP}_c + \text{FN}_c > 0 \\ 0, & \text{otherwise} \end{cases}.
+\label{eq:macro_f1}
+\end{equation}
+\textbf{Where:} $\text{TP}_c, \text{FP}_c, \text{FN}_c$ are true positives, false positives, and false negatives for class $c \in \{0,\dots,14\}$ over $\mathcal{D}_{\text{val}}$; the zero-denominator branch enforces \texttt{zero\_division=0} (note $\text{F1}_c = \frac{2 P_c R_c}{P_c + R_c}$ whenever precision $P_c$ and recall $R_c$ are positive).
+
+\textbf{Internal working:} \texttt{evaluate\_candidate} in \texttt{hyper\_heuristic.py} runs \texttt{clf.predict(X\_val)} and calls \texttt{f1\_score(y\_val, preds, average="macro", zero\_division=0)}, giving each of the 15 classes an identical $1/15 \approx 6.67\%$ share of the fitness score.
+
+\textbf{Example:} In an illustrative 3-class slice with $\text{F1}_{\text{BENIGN}} = 0.996$, $\text{F1}_{\text{Bot}} = 0.960$, and $\text{F1}_{\text{XSS}} = 0.440$, Macro F1 equals $(0.996 + 0.960 + 0.440)/3 = 0.7987$, immediately penalizing weak \textit{XSS} detection. Across all 15 validation classes, Macro F1 rose from $0.885834$ ($\boldsymbol{\theta}^{(0)}$) to $0.905378$ ($\boldsymbol{\theta}^*$).
+
+\textbf{Purpose:} Prevents abundant traffic classes (\textit{BENIGN}: 9,583 val flows; \textit{DoS Hulk}/\textit{PortScan}/\textit{DDoS}: 4,000 each) from masking poor detection on minority attacks (\textit{Heartbleed}: 2; \textit{Sql Injection}: 4; \textit{Infiltration}: 7).
+
+\subsection{Final Multiclass Prediction Pipeline in Production}
+To operationalize the trained pipeline, the fitted \texttt{VarianceThreshold} selector, \texttt{LabelEncoder}, serialized models, and training feature statistics (\texttt{feature\_schema.json}) are loaded at startup by a Python FastAPI service fronted by an Express/React SOC dashboard:
+\begin{equation}
+\begin{aligned}
+x_j &= \begin{cases} \text{float32}(u_{s_j}), & \text{if } u_{s_j} \text{ is present \& finite} \\ \text{median}_{\text{train}}(s_j), & \text{if missing (single-flow mode)} \end{cases}, \\
+P_{\text{attack}}(\mathbf{x}) &= 1 - \hat{p}_{0}, \qquad z_j = \frac{x_j - \text{median}_{\text{train}}(s_j)}{\max(\text{std}_{\text{train}}(s_j),\, 10^{-9})}.
+\end{aligned}
+\label{eq:prod_pred}
+\end{equation}
+\textbf{Where:} $u_{s_j}$ is the incoming raw value for selected feature $s_j \in S$ ($j=1,\dots,68$), $\text{median}_{\text{train}}(s_j)$ and $\text{std}_{\text{train}}(s_j)$ are training-only summary statistics, $\hat{p}_0$ is the \textit{BENIGN} softmax probability from (\ref{eq:softmax}), $P_{\text{attack}}(\mathbf{x})$ is the aggregate probability mass across all 14 attack categories, and $z_j$ is the normalized deviation signal reported for the top-10 gain-ranked features (\texttt{key\_signals}).
+
+\textbf{Internal working:} On single-flow JSON input (\texttt{predict\_single}), \texttt{prepare\_single\_flow\_array} trims feature names, checks finiteness (optionally imputing missing fields from training medians; batch CSV mode \texttt{prepare\_batch\_csv} instead drops any row with missing/non-finite entries), forms $\mathbf{x} \in \mathbb{R}^{68}$, and executes (\ref{eq:xgb_margin})--(\ref{eq:argmax}) to output the winning attack label $\mathcal{E}^{-1}(\hat{y})$, confidence $\hat{p}_{\hat{y}}$, 15-class probabilities, $P_{\text{attack}}$, and $z_j$ signals.
+
+\textbf{Example:} For held-out \textit{BENIGN} flow \#0 evaluated by Optimized XGBoost, (\ref{eq:xgb_margin})--(\ref{eq:argmax}) yield $F_0^{(180)} = +2.0924$, $\hat{p}_0 = 0.966152$, $P_{\text{attack}} = 1 - 0.966152 = 0.033848$, and $\hat{y} = 0$ (\textit{BENIGN}); its top gain feature \textit{Bwd Packet Length Max} ($282.0$ vs.\ training median $74.0$, std $3054.082$) yields $z = (282.0 - 74.0)/3054.082 = +0.0681$.
+
+\textbf{Purpose:} Enforces exact feature alignment and zero-leakage preprocessing between offline training and live REST inference while supplying analysts with calibrated threat scores and interpretable feature deviations.
+
+\section{Dataset Description}
+We utilize the full eight-file CICIDS2017 ISCX flow benchmark \cite{sharafaldin2018toward}, spanning Monday benign baseline traffic through Friday afternoon DDoS and PortScan campaigns. Table~\ref{tab:files} breaks down the exact raw row counts, cleaned row counts after $\pm\infty$/\texttt{NaN}/duplicate removal, and constituent traffic classes per file. Across all files, 2,830,743 raw records compress to 2,621,364 valid, non-duplicate records (removing 209,379 invalid or redundant flows, or 7.40\%).
+
+\begin{table*}[t]
+\centering
+\caption{Per-File Raw and Cleaned Record Breakdown Across All Eight Official CICIDS2017 Captures}
+\label{tab:files}
+\begin{tabular}{@{}lrrp{7.8cm}@{}}
+\toprule
+\textbf{Capture Filename} & \textbf{Raw Rows} & \textbf{Cleaned Rows} & \textbf{Verified Traffic Classes in Capture} \\
+\midrule
+Monday-WorkingHours.pcap\_ISCX.csv & 529,918 & 511,162 & BENIGN (511,162) \\
+Tuesday-WorkingHours.pcap\_ISCX.csv & 445,909 & 428,086 & BENIGN (418,697), FTP-Patator (5,933), SSH-Patator (3,456) \\
+Wednesday-workingHours.pcap\_ISCX.csv & 692,703 & 619,730 & BENIGN (424,847), DoS Hulk (173,988), DoS GoldenEye (10,282), DoS slowloris (5,374), DoS Slowhttptest (5,228), Heartbleed (11) \\
+Thursday-WorkingHours-Morning-WebAttacks.pcap\_ISCX.csv & 170,366 & 165,330 & BENIGN (163,187), Web Attack -- Brute Force (1,470), Web Attack -- XSS (652), Web Attack -- Sql Injection (21) \\
+Thursday-WorkingHours-Afternoon-Infilteration.pcap\_ISCX.csv & 288,602 & 257,694 & BENIGN (257,658), Infiltration (36) \\
+Friday-WorkingHours-Morning.pcap\_ISCX.csv & 191,033 & 185,314 & BENIGN (183,366), Bot (1,948) \\
+Friday-WorkingHours-Afternoon-PortScan.pcap\_ISCX.csv & 286,467 & 230,348 & BENIGN (123,905), PortScan (106,443) \\
+Friday-WorkingHours-Afternoon-DDos.pcap\_ISCX.csv & 225,745 & 223,700 & DDoS (128,019), BENIGN (95,681) \\
+\midrule
+\textbf{Total Across 8 Files} & \textbf{2,830,743} & \textbf{2,621,364} & \textbf{15 Total Verified Classes (BENIGN + 14 Attack Categories)} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Table~\ref{tab:class_dist} and Fig.~\ref{fig:dataset} detail the complete 15-class distribution from raw extraction through stratified working-set construction and the final 60/20/20 split. Notice that every single instance of the 11 rare and medium attack categories—including \textit{Heartbleed} (11), \textit{Web Attack -- Sql Injection} (21), \textit{Infiltration} (36), \textit{Web Attack -- XSS} (652), and \textit{Web Attack -- Brute Force} (1,470)—is preserved intact across the working corpus. Minor differences between cleaned and working totals for \textit{BENIGN} (48,000$\rightarrow$47,914), \textit{SSH-Patator} (3,456$\rightarrow$3,219), and \textit{FTP-Patator} (5,933$\rightarrow$5,931) arise strictly from global cross-chunk deduplication (removing 325 residual duplicates across the 142,411 selected rows).
+
+\begin{table*}[t]
+\centering
+\caption{Complete 15-Class CICIDS2017 Distribution Across Raw, Cleaned, Working, and Stratified Split Partitions}
+\label{tab:class_dist}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{Traffic Class (Alphabetical ID)} & \textbf{Raw} & \textbf{Cleaned} & \textbf{Working} & \textbf{Train (60\%)} & \textbf{Val (20\%)} & \textbf{Test (20\%)} \\
+\midrule
+BENIGN (0) & 2,273,097 & 2,178,503 & 47,914 & 28,748 & 9,583 & 9,583 \\
+Bot (1) & 1,966 & 1,948 & 1,948 & 1,169 & 390 & 389 \\
+DDoS (2) & 128,027 & 128,019 & 20,000 & 12,000 & 4,000 & 4,000 \\
+DoS GoldenEye (3) & 10,293 & 10,282 & 10,282 & 6,169 & 2,056 & 2,057 \\
+DoS Hulk (4) & 231,073 & 173,988 & 20,000 & 12,000 & 4,000 & 4,000 \\
+DoS Slowhttptest (5) & 5,499 & 5,228 & 5,228 & 3,137 & 1,045 & 1,046 \\
+DoS slowloris (6) & 5,796 & 5,374 & 5,374 & 3,224 & 1,075 & 1,075 \\
+FTP-Patator (7) & 7,938 & 5,933 & 5,931 & 3,558 & 1,186 & 1,187 \\
+Heartbleed (8) & 11 & 11 & 11 & 7 & 2 & 2 \\
+Infiltration (9) & 36 & 36 & 36 & 22 & 7 & 7 \\
+PortScan (10) & 158,930 & 106,443 & 20,000 & 12,000 & 4,000 & 4,000 \\
+SSH-Patator (11) & 5,897 & 3,456 & 3,219 & 1,931 & 644 & 644 \\
+Web Attack -- Brute Force (12) & 1,507 & 1,470 & 1,470 & 882 & 294 & 294 \\
+Web Attack -- Sql Injection (13) & 21 & 21 & 21 & 13 & 4 & 4 \\
+Web Attack -- XSS (14) & 652 & 652 & 652 & 391 & 131 & 130 \\
+\midrule
+\textbf{Total Flows} & \textbf{2,830,743} & \textbf{2,621,364} & \textbf{142,086} & \textbf{85,251} & \textbf{28,417} & \textbf{28,418} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig2_dataset_distribution.pdf}
+\caption{Log-scale comparison of cleaned corpus counts vs.\ stratified working corpus counts across all 15 CICIDS2017 categories.}
+\label{fig:dataset}
+\end{figure}
+
+Applying Eq.~(\ref{eq:variance}) on the 85,251 training rows eliminated 10 constant zero-variance attributes: \textit{Bwd PSH Flags}, \textit{Fwd URG Flags}, \textit{Bwd URG Flags}, \textit{CWE Flag Count}, \textit{Fwd Avg Bytes/Bulk}, \textit{Fwd Avg Packets/Bulk}, \textit{Fwd Avg Bulk Rate}, \textit{Bwd Avg Bytes/Bulk}, \textit{Bwd Avg Packets/Bulk}, and \textit{Bwd Avg Bulk Rate}. All subsequent training, optimization, and inference operate strictly on the remaining 68 active flow attributes.
+
+\section{Experimental Setup and Optimization Results}
+\subsection{Experimental Workspace Environment}
+All preprocessing, training, hyper-heuristic search, and test evaluations were executed in the recorded workspace container environment: Linux (\texttt{x86\_64}), 2 vCPU cores, 4.0 GiB RAM (0 B swap), running \texttt{XGBoost 2.1.4}, \texttt{scikit-learn 1.6.1}, \texttt{pandas 2.2.3}, and \texttt{NumPy 2.1.3} under \texttt{Python 3.11.2} (compatible with Python 3.12+ runtimes). All random number generators used fixed seed 42 for exact reproducibility.
+
+\subsection{Baseline vs.\ Hyper-Heuristic Search Space}
+Table~\ref{tab:params} presents the baseline default configuration alongside the nine-dimensional discrete search space $\Theta$ and the best configuration $\boldsymbol{\theta}^*$ discovered by the hyper-heuristic controller.
+
+\begin{table}[t]
+\centering
+\caption{Baseline Parameters, 9-D Discrete Search Space ($\Theta$), and Selected Optimal Configuration ($\boldsymbol{\theta}^*$)}
+\label{tab:params}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Hyperparameter} & \textbf{Baseline} & \textbf{Candidate Grid} & \textbf{Optimized ($\boldsymbol{\theta}^*$)} \\
+\midrule
+\texttt{learning\_rate} ($\eta$) & 0.10 & $\{0.03, 0.05, 0.1, 0.15, 0.2\}$ & \textbf{0.20} \\
+\texttt{max\_depth} ($D_{\max}$) & 6 & $\{4, 5, 6, 7, 8\}$ & \textbf{7} \\
+\texttt{n\_estimators} ($T$) & 100 & $\{60, 80, 100, 140, 180\}$ & \textbf{180} \\
+\texttt{subsample} ($r_{\text{sub}}$) & 0.80 & $\{0.7, 0.8, 0.9, 1.0\}$ & 0.80 \\
+\texttt{colsample\_bytree} ($r_{\text{col}}$) & 0.80 & $\{0.6, 0.7, 0.8, 0.9, 1.0\}$ & 0.80 \\
+\texttt{min\_child\_weight} ($m_{\min}$) & 1 & $\{1, 3, 5, 7\}$ & \textbf{5} \\
+\texttt{gamma} ($\gamma$) & 0.00 & $\{0.0, 0.1, 0.25, 0.5\}$ & 0.00 \\
+\texttt{reg\_alpha} ($\alpha$) & 0.00 & $\{0.0, 0.05, 0.1, 0.5\}$ & \textbf{0.10} \\
+\texttt{reg\_lambda} ($\lambda$) & 1.00 & $\{0.5, 1.0, 2.0, 5.0\}$ & \textbf{2.00} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Hyper-Heuristic Search Trajectory}
+Starting from an initial baseline Validation Macro F1 of \textbf{0.885834} (evaluated on $\mathcal{D}_{\text{search}}$ of 20,415 rows against $\mathcal{D}_{\text{val}}$ of 28,417 rows), Table~\ref{tab:hh_log} and Fig.~\ref{fig:trajectory} trace all 12 iterations. During Iteration~5, $H_2$ (Tree Complexity \& Pruning) elevated $D_{\max}$ to 7, $T$ to 180, and $m_{\min}$ to 5, raising Validation Macro F1 to \textbf{0.895212} (+0.009378). Building directly upon that structural incumbent, $H_1$ (Learning Rate \& Regularization) at Iteration~10 adjusted $\eta=0.20$, $\alpha=0.10$, and $\lambda=2.00$, achieving the overall validation peak of \textbf{0.905378} (+0.019544 over the search-subset baseline). Total optimization wall-clock search time across all 12 candidates was 74.24~s (mean 6.19~s per iteration). Across operators, $H_2$ achieved the highest mean Validation Macro F1 (0.8748 over 5 runs), while $H_1$ produced the single best configuration (0.9054; mean 0.8652 over 5 runs).
+
+\begin{table*}[t]
+\centering
+\caption{Complete 12-Iteration Selection Hyper-Heuristic Log ($\mathcal{D}_{\text{search}} \rightarrow \mathcal{D}_{\text{val}}$; Initial Baseline Val Macro F1 = 0.885834)}
+\label{tab:hh_log}
+\begin{tabular}{@{}clllccrr@{}}
+\toprule
+\textbf{Iter.} & \textbf{Op.} & \textbf{Low-Level Heuristic Strategy} & \textbf{Key Perturbed Coordinates} & \textbf{Val Macro F1} & \textbf{Best So Far} & \textbf{Time (s)} & \textbf{Best?} \\
+\midrule
+1 & $H_1$ & Learning Rate \& Regularization & $\eta=0.03, \alpha=0.0, \lambda=2.0$ & 0.805575 & 0.885834 & 5.63 & No \\
+2 & $H_2$ & Tree Complexity \& Pruning & $D_{\max}=5, T=80, m_{\min}=3, \gamma=0.0$ & 0.851425 & 0.885834 & 3.93 & No \\
+3 & $H_3$ & Stochastic Row/Col Sampling & $r_{\text{sub}}=0.7, r_{\text{col}}=1.0$ & 0.865050 & 0.885834 & 6.62 & No \\
+4 & $H_4$ & Full Multi-Parameter Exploration & Global resample ($D_{\max}=4, T=60$) & 0.843992 & 0.885834 & 3.13 & No \\
+\textbf{5} & $\boldsymbol{H_2}$ & \textbf{Tree Complexity \& Pruning} & $\boldsymbol{D_{\max}=7, T=180, m_{\min}=5, \gamma=0.0}$ & \textbf{0.895212} & \textbf{0.895212} & \textbf{8.46} & \textbf{Yes} \\
+6 & $H_2$ & Tree Complexity \& Pruning & $D_{\max}=7, T=100, m_{\min}=5, \gamma=0.1$ & 0.885608 & 0.895212 & 5.19 & No \\
+7 & $H_2$ & Tree Complexity \& Pruning & $D_{\max}=6, T=60, m_{\min}=1, \gamma=0.5$ & 0.858340 & 0.895212 & 3.83 & No \\
+8 & $H_1$ & Learning Rate \& Regularization & $\eta=0.10, \alpha=0.1, \lambda=2.0$ & 0.894035 & 0.895212 & 9.42 & No \\
+9 & $H_1$ & Learning Rate \& Regularization & $\eta=0.15, \alpha=0.0, \lambda=5.0$ & 0.881087 & 0.895212 & 8.16 & No \\
+\textbf{10} & $\boldsymbol{H_1}$ & \textbf{Learning Rate \& Regularization} & $\boldsymbol{\eta=0.20, \alpha=0.1, \lambda=2.0}$ & \textbf{0.905378} & \textbf{0.905378} & \textbf{7.70} & \textbf{Yes} \\
+11 & $H_2$ & Tree Complexity \& Pruning & $D_{\max}=4, T=60, m_{\min}=3, \gamma=0.25$ & 0.883294 & 0.905378 & 2.56 & No \\
+12 & $H_1$ & Learning Rate \& Regularization & $\eta=0.05, \alpha=0.0, \lambda=5.0$ & 0.840142 & 0.905378 & 9.65 & No \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig3_optimization_trajectory.pdf}
+\caption{Hyper-heuristic search dynamics: (a) per-iteration Validation Macro F1 and best-so-far envelope across operators $H_1$--$H_4$; (b) operator-level best and mean scores.}
+\label{fig:trajectory}
+\end{figure}
+
+\section{Experimental Results and Performance Evaluation}
+\subsection{Evaluation Metrics}
+On the untouched test set $\mathcal{D}_{\text{test}}$ ($N_{\text{te}} = 28{,}418$), models are assessed using Accuracy, class-wise Precision ($P_c$), Recall ($R_c$), $\text{F1}_c$ and Macro F1 from (\ref{eq:macro_f1}), Support-Weighted F1, and clipped Multiclass Log Loss from (\ref{eq:test_logloss}):
+\begin{equation}
+\begin{aligned}
+\text{Accuracy} &= \frac{1}{N_{\text{te}}} \sum_{i=1}^{N_{\text{te}}} \mathbb{I}(\hat{y}_i = y_i), \quad \text{Weighted F1} = \sum_{c=0}^{14} \frac{n_c}{N_{\text{te}}} \text{F1}_c, \\
+P_c &= \frac{\text{TP}_c}{\text{TP}_c + \text{FP}_c}, \qquad R_c = \frac{\text{TP}_c}{\text{TP}_c + \text{FN}_c}.
+\end{aligned}
+\label{eq:test_metrics}
+\end{equation}
+\textbf{Where:} $n_c$ is the test-set sample support of class $c$ ($\sum_{c=0}^{14} n_c = N_{\text{te}} = 28{,}418$), $\hat{y}_i$ is from (\ref{eq:argmax}), and $\text{F1}_c$ is computed identically to (\ref{eq:macro_f1}) on $\mathcal{D}_{\text{test}}$.
+
+\textbf{Internal working:} \texttt{evaluate\_multiclass\_model} (\texttt{model\_evaluation.py}) computes all test metrics once after final training using scikit-learn's \texttt{accuracy\_score}, \texttt{precision\_score}, \texttt{recall\_score}, \texttt{f1\_score}, and \texttt{classification\_report} with \texttt{zero\_division=0}.
+
+\textbf{Example:} With 229 total errors across 28,418 test flows, Optimized XGBoost obtains $\text{Accuracy} = (28{,}418 - 229)/28{,}418 = 0.991942$, Weighted F1 $= 0.991961$, and Macro F1 $= 0.927987$.
+
+\textbf{Purpose:} Pairwise comparison of unweighted Macro F1 (rare-class sensitivity) against support-weighted F1 and accuracy (overall traffic volume) exposes class-boundary trade-offs transparently.
+
+\subsection{Overall Baseline vs.\ Optimized Test Comparison}
+Table~\ref{tab:overall} and Fig.~\ref{fig:overall} summarize aggregate test metrics when both Baseline and Hyper-Heuristic Optimized XGBoost models are trained on the full $\mathcal{D}_{\text{train}}$ (85,251 flows) and evaluated once on $\mathcal{D}_{\text{test}}$ (28,418 flows). The optimized model achieved higher overall Accuracy (99.1942\% vs.\ 99.1590\%, +0.0352 percentage points, reducing total misclassifications from 239 to 229 out of 28,418 flows) and higher Weighted F1 (0.991961 vs.\ 0.991793). Conversely, Baseline XGBoost retained slightly higher Macro Precision (0.9192 vs.\ 0.9159), Macro Recall (0.9481 vs.\ 0.9423), and Macro F1 (0.931341 vs.\ 0.927987, $\Delta = -0.003354$), alongside lower Multiclass Log Loss (0.025094 vs.\ 0.028308). Because $\boldsymbol{\theta}^*$ uses $T=180$ trees of depth 7 instead of $T=100$ trees of depth 6, training time rose from 17.15~s to 29.58~s, while batch prediction over 28,418 flows remained sub-second (0.417~s vs.\ 0.599~s, or 47,408 flows/s).
+
+\begin{table}[t]
+\centering
+\caption{Baseline vs.\ Hyper-Heuristic XGBoost on the Untouched Test Split ($N_{\text{te}} = 28{,}418$)}
+\label{tab:overall}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Evaluation Metric} & \textbf{Baseline} & \textbf{Optimized} & \textbf{Delta ($\Delta$)} \\
+\midrule
+Accuracy & 0.991590 & \textbf{0.991942} & +0.000352 \\
+Macro Precision & \textbf{0.919241} & 0.915915 & -0.003326 \\
+Weighted Precision & \textbf{0.992287} & 0.992021 & -0.000266 \\
+Macro Recall & \textbf{0.948147} & 0.942253 & -0.005894 \\
+Weighted Recall & 0.991590 & \textbf{0.991942} & +0.000352 \\
+Macro F1-Score & \textbf{0.931341} & 0.927987 & -0.003354 \\
+Weighted F1-Score & 0.991793 & \textbf{0.991961} & +0.000168 \\
+Multiclass Log Loss & \textbf{0.025094} & 0.028308 & +0.003214 \\
+Training Time (s) & \textbf{17.15} & 29.58 & +12.44 \\
+Prediction Time (s) & \textbf{0.417} & 0.599 & +0.182 \\
+Throughput (flows/s) & \textbf{68,142} & 47,408 & -20,735 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig4_overall_comparison.pdf}
+\caption{Test-set comparison between Baseline and Hyper-Heuristic XGBoost: (a) classification metrics; (b) runtime and calibration cost.}
+\label{fig:overall}
+\end{figure}
+
+\subsection{Per-Class Performance Analysis}
+Table~\ref{tab:per_class} and Fig.~\ref{fig:per_class} provide exact class-by-class Precision, Recall, F1, and test support for all 15 categories. Both models achieve near-ceiling F1 ($\ge$0.993) across 10 major classes: \textit{Heartbleed} (1.000), \textit{DDoS} (0.9996), \textit{DoS Hulk} (0.9996 opt / 0.9994 base), \textit{FTP-Patator} (0.9992), \textit{DoS GoldenEye} (0.9985), \textit{SSH-Patator} (0.9984 opt / 0.9992 base), \textit{PortScan} (0.9983), \textit{BENIGN} (0.9965 opt / 0.9963 base), \textit{DoS slowloris} (0.9944 opt / 0.9940 base), and \textit{DoS Slowhttptest} (0.9933 opt / 0.9904 base). Optimization delivered notable F1 improvements on \textit{Bot} (+0.0059, precision 0.9194$\rightarrow$0.9305), \textit{DoS Slowhttptest} (+0.0029), and \textit{Web Attack -- Brute Force} (+0.0254, recall 0.6565$\rightarrow$0.7415). However, \textit{Web Attack -- XSS} F1 declined from 0.5000 to 0.4154 ($\Delta=-0.0846$).
+
+\begin{table*}[t]
+\centering
+\caption{Per-Class Test Performance Across All 15 CICIDS2017 Categories ($N_{\text{te}} = 28{,}418$)}
+\label{tab:per_class}
+\begin{tabular}{@{}lrccccccc@{}}
+\toprule
+\multirow{2}{*}{\textbf{Traffic Class}} & \multirow{2}{*}{\textbf{Support}} & \multicolumn{3}{c}{\textbf{Baseline XGBoost}} & \multicolumn{3}{c}{\textbf{Optimized XGBoost}} & \multirow{2}{*}{$\boldsymbol{\Delta}$ \textbf{F1}} \\
+\cmidrule(lr){3-5} \cmidrule(lr){6-8}
+ & & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} & \\
+\midrule
+BENIGN & 9,583 & 0.9988 & 0.9938 & 0.9963 & 0.9988 & 0.9943 & \textbf{0.9965} & +0.0002 \\
+Bot & 389 & 0.9194 & 0.9974 & 0.9568 & 0.9305 & 0.9974 & \textbf{0.9628} & +0.0059 \\
+DDoS & 4,000 & 1.0000 & 0.9993 & 0.9996 & 1.0000 & 0.9993 & 0.9996 & 0.0000 \\
+DoS GoldenEye & 2,057 & 0.9981 & 0.9990 & 0.9985 & 0.9981 & 0.9990 & 0.9985 & 0.0000 \\
+DoS Hulk & 4,000 & 0.9993 & 0.9995 & 0.9994 & 0.9995 & 0.9998 & \textbf{0.9996} & +0.0002 \\
+DoS Slowhttptest & 1,046 & 0.9895 & 0.9914 & 0.9904 & 0.9943 & 0.9924 & \textbf{0.9933} & +0.0029 \\
+DoS slowloris & 1,075 & 0.9944 & 0.9935 & 0.9940 & 0.9935 & 0.9953 & \textbf{0.9944} & +0.0005 \\
+FTP-Patator & 1,187 & 0.9983 & 1.0000 & 0.9992 & 0.9983 & 1.0000 & 0.9992 & 0.0000 \\
+Heartbleed & 2 & 1.0000 & 1.0000 & 1.0000 & 1.0000 & 1.0000 & 1.0000 & 0.0000 \\
+Infiltration & 7 & 0.8750 & 1.0000 & 0.9333 & 0.8750 & 1.0000 & 0.9333 & 0.0000 \\
+PortScan & 4,000 & 0.9970 & 0.9995 & 0.9983 & 0.9970 & 0.9995 & 0.9983 & 0.0000 \\
+SSH-Patator & 644 & 0.9984 & 1.0000 & \textbf{0.9992} & 0.9969 & 1.0000 & 0.9984 & -0.0008 \\
+Web Attack -- Brute Force & 294 & 0.7878 & 0.6565 & 0.7161 & 0.7415 & 0.7415 & \textbf{0.7415} & +0.0254 \\
+Web Attack -- Sql Injection & 4 & 0.8000 & 1.0000 & 0.8889 & 0.8000 & 1.0000 & 0.8889 & 0.0000 \\
+Web Attack -- XSS & 130 & 0.4326 & 0.5923 & \textbf{0.5000} & 0.4154 & 0.4154 & 0.4154 & -0.0846 \\
+\midrule
+\textbf{Macro Average / Total} & \textbf{28,418} & \textbf{0.9192} & \textbf{0.9481} & \textbf{0.9313} & \textbf{0.9159} & \textbf{0.9423} & \textbf{0.9280} & \textbf{-0.0034} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig5_per_class_f1.pdf}
+\caption{Per-class test F1-score comparison across all 15 CICIDS2017 categories sorted by optimized F1 performance.}
+\label{fig:per_class}
+\end{figure}
+
+\subsection{Confusion Matrix and Feature Importance Analysis}
+Fig.~\ref{fig:cm} visualizes the full 15$\times$15 row-normalized confusion matrix alongside an enlarged comparison of the three HTTP web-attack classes. Virtually zero confusion occurs between \textit{BENIGN} and volumetric/brute-force attacks (e.g., 9,528/9,583 benign flows classified correctly by the optimized model, with 29 mislabeled as \textit{Bot} vs.\ 34 in baseline). Instead, almost all test errors reside internally between \textit{Web Attack -- Brute Force} and \textit{Web Attack -- XSS}: in Baseline, 99 \textit{Brute Force} flows were predicted as \textit{XSS} and 51 \textit{XSS} flows as \textit{Brute Force} (150 cross-confusions), whereas Optimized predicted 74 \textit{Brute Force} flows as \textit{XSS} and 75 \textit{XSS} flows as \textit{Brute Force} (149 cross-confusions, effectively separating web attacks from benign traffic—only 1 \textit{XSS} flow predicted as \textit{BENIGN}—while shifting the internal boundary toward \textit{Brute Force}).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig6_confusion_matrix_comparison.pdf}
+\caption{(a) Row-normalized 15$\times$15 confusion matrix for Optimized XGBoost; (b) 3$\times$3 Web Attack confusion comparison against Baseline counts.}
+\label{fig:cm}
+\end{figure*}
+
+Fig.~\ref{fig:feat_imp} displays the top 15 gain-based feature importances of the optimized classifier. Backward packet size extremes (\textit{Bwd Packet Length Max}: 0.1054; \textit{Bwd Packet Length Min}: 0.0450; \textit{Bwd Packet Length Mean}: 0.0334), forward active data packet count (\textit{act\_data\_pkt\_fwd}: 0.0548), active burst timing (\textit{Active Min}: 0.0540), header lengths, subflow byte volumes, and \textit{Destination Port} (0.0371) dominate multiclass discrimination.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig7_feature_importance.pdf}
+\caption{Top-15 CICIDS2017 flow features ranked by normalized split-gain importance in the Optimized XGBoost model.}
+\label{fig:feat_imp}
+\end{figure}
+
+\section{Discussion}
+\subsection{Explaining the Validation-to-Test Macro F1 Difference}
+A central empirical finding of this study is that raising Validation Macro F1 from 0.8858 to 0.9054 during hyper-heuristic search translated into higher Test Accuracy (+0.0352\%) and Weighted F1 (+0.000168), yet produced a minor -0.003354 Macro F1 shift on $\mathcal{D}_{\text{test}}$. Three concrete mechanisms explain this behavior:
+\begin{enumerate}
+    \item \textbf{Search-Subset vs.\ Full-Train Capacity Mismatch:} The hyper-heuristic tuned $\boldsymbol{\theta}^*$ using $\mathcal{D}_{\text{search}}$ (20,415 rows, capping majority classes at 2,000 while keeping 100\% of rare classes), selecting aggressive learning dynamics ($\eta=0.20, D_{\max}=7, T=180$). When $\boldsymbol{\theta}^*$ was re-trained on full $\mathcal{D}_{\text{train}}$ (85,251 rows, containing $14.4\times$ more \textit{BENIGN} and $6\times$ more major DoS rows), higher depth and step size sharpened boundaries favoring higher-support classes (\textit{BENIGN}, \textit{Bot}, \textit{DoS Hulk}, \textit{DoS Slowhttptest}, \textit{Web Attack -- Brute Force}).
+    \item \textbf{Equal Macro-Averaging Sensitivity on Web Attacks:} Because Macro F1 weights every class equally ($1/15 \approx 6.67\%$), the -0.0846 drop on \textit{Web Attack -- XSS} ($n=130$) contributes $-0.00564$ to Macro F1, outweighing cumulative Macro gains from \textit{Brute Force} (+0.0254), \textit{Bot} (+0.0059), and \textit{DoS Slowhttptest} (+0.0029).
+    \item \textbf{Flow-Level HTTP Telemetry Overlap:} Both \textit{Web Attack -- Brute Force} and \textit{XSS} originate from Thursday morning HTTP requests targeting the same web application without payload byte inspection in CICFlowMeter summaries \cite{engelen2021troubleshooting}. Consequently, classifiers distinguish \textit{Web Attack} flows from \textit{BENIGN} traffic at $>99.7\%$ precision while remaining inherently uncertain between \textit{Brute Force} and \textit{XSS} sub-labels.
+\end{enumerate}
+
+\subsection{Statistical Scope on Ultra-Rare Classes and Evaluation Discipline}
+Although both models achieved 1.000 F1 on \textit{Heartbleed} ($n=2$), 0.9333 on \textit{Infiltration} ($n=7$), and 0.8889 on \textit{Web Attack -- Sql Injection} ($n=4$), tiny test supports imply high variance—a single false positive changes \textit{Sql Injection} precision from 1.00 to 0.80. Moreover, strictly adhering to sound experimental hygiene, we did \textbf{not} perform post-hoc hyperparameter iterations after inspecting $\mathcal{D}_{\text{test}}$. Conducting further optimization after observing test metrics risks implicit test-set leakage; any subsequent tuning (e.g., increasing search budget $M$, tuning on stratified k-fold cross-validation within $\mathcal{D}_{\text{train}}$, or applying early stopping with lower $\eta \in [0.05, 0.10]$) must be validated exclusively on $\mathcal{D}_{\text{val}}$ or evaluated on an independent external capture such as CSE-CIC-IDS2018 or LYCOS-IDS2017 \cite{rosay2021cicids}.
+
+\section{Conclusion and Future Scope}
+This work presented a resource-efficient, leakage-free 15-class network intrusion detection framework combining chunked CICIDS2017 ingestion, train-only variance feature selection (78$\rightarrow$68 attributes), inverse-frequency sample weighting, and selection hyper-heuristic optimization ($H_1$--$H_4$) over nine XGBoost hyperparameters. Operating cleanly inside a 4.0 GiB RAM / 2-vCPU workspace, the pipeline elevated validation Macro F1 from 0.8858 to 0.9054 and yielded 99.19\% untouched test accuracy, 0.9920 weighted F1, $\ge$0.99 F1 on 10 classes, and 47,408 flows/s real-time inference throughput via FastAPI. Honest class-level auditing revealed that aggressive hyper-heuristic depth/learning-rate settings improved \textit{Bot}, \textit{DoS Slowhttptest}, and \textit{Web Attack -- Brute Force} detection while slightly shifting the overlapping \textit{Brute Force}/\textit{XSS} boundary, producing a -0.0034 Macro F1 trade-off against the well-calibrated baseline.
+
+Future research directions—to be evaluated strictly on fresh validation folds or external datasets rather than the locked test partition—include: (1) expanding the hyper-heuristic into a feedback-driven adaptive operator selector (e.g., choice-function or Thompson-sampling credit assignment over $H_1$--$H_4$) with early stopping inside 5-fold stratified cross-validation; (2) hierarchical two-stage classification isolating fine-grained HTTP payload features for \textit{Web Attack -- Brute Force} vs.\ \textit{XSS} disambiguation; and (3) cross-corpus generalization benchmarking on corrected LYCOS-IDS2017 \cite{rosay2021cicids} and CSE-CIC-IDS2018 \cite{chimphlee2024hyperparameters}.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

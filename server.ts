@@ -141,12 +141,14 @@ async function createServer() {
     proxyToFastApi(req, res);
   });
 
+  let viteInstance: { close: () => Promise<void> } | null = null;
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, hmr: false, ws: false },
       appType: 'spa',
     });
+    viteInstance = vite;
     app.use(vite.middlewares);
   } else {
     const distDir = path.join(__dirname, 'dist');
@@ -160,15 +162,22 @@ async function createServer() {
     console.log(`CyberSentinel IDS listening on http://0.0.0.0:${PORT}`);
   });
 
-  const shutdown = () => {
+  const shutdown = async () => {
     if (fastApiProc && !fastApiProc.killed) {
       fastApiProc.kill('SIGTERM');
+    }
+    if (viteInstance) {
+      await viteInstance.close().catch(() => {});
     }
     server.close(() => process.exit(0));
   };
 
-  process.on('SIGINT', shutdown);
-  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', () => {
+    void shutdown();
+  });
+  process.on('SIGTERM', () => {
+    void shutdown();
+  });
 }
 
 createServer().catch((err) => {
